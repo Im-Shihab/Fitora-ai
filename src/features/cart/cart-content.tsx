@@ -36,9 +36,9 @@ export function CartContent({ drawer = false, onNavigate }: { drawer?: boolean; 
   const unavailable = cart.some(item => item.stock < 1);
   if (!cart.length) return <div className="cart-empty">
     <ShoppingBag size={30} />
-    <h2>Your cart is empty</h2>
+    <h2>Your bag is empty</h2>
     <p>Explore the collection to find your next look.</p>
-    <Button asChild><Link to="/fitora/shop" onClick={onNavigate}>Explore the shop</Link></Button>
+    <Button asChild><Link to="/fitora/shop" onClick={onNavigate}>Explore the Shop</Link></Button>
   </div>;
   return <div className={"cart-content" + (drawer ? " cart-content-drawer" : "")}>
     <div className="cart-content-items">

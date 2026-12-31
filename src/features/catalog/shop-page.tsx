@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { CatalogConfigurationError, fetchCatalog } from "./catalog-data";
 import { DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "./catalog-components";
 import { filterProducts, matchingVariants, PAGE_SIZE, readFilters, sortOptions, writeFilters } from "./catalog-filters";
@@ -12,7 +11,6 @@ export function ShopPage() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const [open, setOpen] = useState(false);
-  const [formError, setFormError] = useState("");
   const catalog = useQuery({
     queryKey: ["catalog", "all"],
     queryFn: ({signal}) => fetchCatalog(signal),
@@ -38,22 +36,14 @@ export function ShopPage() {
       setParams(writeFilters({...filters, page: pages}), {replace: true});
     }
   }, [catalog.isSuccess, filters, pages, setParams]);
-  function apply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const next = new URLSearchParams();
-    for (const key of ["q","category","size","color","min","max","rating"]) {
-      const value = String(data.get(key) ?? "").trim();
-      if (value) next.set(key, value);
-    }
-    const nextFilters = readFilters(next);
-    if (nextFilters.min && nextFilters.max && Number(nextFilters.min) > Number(nextFilters.max)) {
-      setFormError("Maximum price must be at least the minimum price.");
-      return;
-    }
-    setFormError("");
-    setParams(writeFilters({...nextFilters, sort: filters.sort, page: 1}));
-    setOpen(false);
+  function toggleFilter(key: "category" | "size" | "color" | "rating", value: string) {
+    const current = filters[key] ? filters[key].split(",").filter(Boolean) : [];
+    const next = current.includes(value) ? current.filter(item => item !== value) : [...current, value];
+    setParams(writeFilters({...filters, [key]: next.join(","), page: 1}));
+  }
+  function setPrice(key: "min" | "max", value: string) {
+    const next = {...filters, [key]: value, page: 1};
+    setParams(writeFilters(next));
   }
   function pageUrl(number: number) { return "?" + writeFilters({...filters, page:number}).toString(); }
   function unique(values: string[], selected: string) {
@@ -70,30 +60,26 @@ export function ShopPage() {
         <button className="filter-toggle" type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="filter-form">
           <SlidersHorizontal size={18} /> Filters <span>{open ? "Close" : "Open"}</span>
         </button>
-        <form id="filter-form" key={params.toString()} onSubmit={apply} className="filter-form">
-          <div className="filter-title"><h2>Filters</h2><Link to="/fitora/shop" onClick={() => setFormError("")}>Clear all</Link></div>
-          <label>Search<input name="q" type="search" defaultValue={filters.q} placeholder="Search products" maxLength={120} /></label>
-          <label>Category<select name="category" defaultValue={filters.category}>
-            <option value="">All categories</option>
-            {filters.category && !options.categories.some(([slug]) => slug === filters.category) && <option value={filters.category}>{filters.category}</option>}
-            {options.categories.map(([slug,name]) => <option key={slug} value={slug}>{name}</option>)}
-          </select></label>
-          <label>Size<select name="size" defaultValue={filters.size}><option value="">All sizes</option>
-            {unique(options.sizes, filters.size).map(value => <option key={value}>{value}</option>)}
-          </select></label>
-          <label>Color<select name="color" defaultValue={filters.color}><option value="">All colors</option>
-            {unique(options.colors, filters.color).map(value => <option key={value}>{value}</option>)}
-          </select></label>
-          <fieldset><legend>Price (BDT)</legend><div className="price-fields">
-            <input name="min" type="number" min="0" step="0.01" defaultValue={filters.min} placeholder="Min" aria-label="Minimum price in BDT" />
-            <input name="max" type="number" min="0" step="0.01" defaultValue={filters.max} placeholder="Max" aria-label="Maximum price in BDT" />
+        <div id="filter-form" className="filter-form">
+          <div className="filter-title"><h2>Filters</h2><Link to="/fitora/shop">Clear all</Link></div>
+          <label className="stock-filter"><input type="checkbox" checked={filters.inStock} onChange={e => setParams(writeFilters({...filters, inStock: e.target.checked, page: 1}))} /> In stock only</label>
+          <fieldset className="chip-filter"><legend>Category</legend><div className="filter-chips">
+            {options.categories.map(([slug,name]) => <button type="button" key={slug} className="filter-chip" aria-pressed={filters.category.split(",").includes(slug)} onClick={() => toggleFilter("category", slug)}>{name}</button>)}
           </div></fieldset>
-          <label>Rating<select name="rating" defaultValue={filters.rating}><option value="">Any rating</option>
-            {[5,4,3,2,1].map(n => <option key={n} value={n}>{n} stars and up</option>)}
-          </select></label>
-          {formError && <p className="filter-error" role="alert">{formError}</p>}
-          <Button type="submit">Apply filters</Button>
-        </form>
+          <fieldset className="chip-filter"><legend>Size</legend><div className="filter-chips">
+            {unique(options.sizes, filters.size).map(value => <button type="button" key={value} className="filter-chip" aria-pressed={filters.size.split(",").includes(value)} onClick={() => toggleFilter("size", value)}>{value}</button>)}
+          </div></fieldset>
+          <fieldset className="chip-filter"><legend>Color</legend><div className="filter-chips">
+            {unique(options.colors, filters.color).map((value,index) => <button type="button" key={value} className="filter-chip color-chip" aria-pressed={filters.color.split(",").includes(value)} onClick={() => toggleFilter("color", value)}><i style={{backgroundColor: ["#733249","#d4c2ad","#282727","#405a7b","#e5ded5","#81735b"][index % 6]}} />{value}</button>)}
+          </div></fieldset>
+          <fieldset><legend>Price (BDT)</legend><div className="price-fields">
+            <input type="number" min="0" step="0.01" value={filters.min} onChange={e => setPrice("min", e.target.value)} placeholder="Min" aria-label="Minimum price in BDT" />
+            <input type="number" min="0" step="0.01" value={filters.max} onChange={e => setPrice("max", e.target.value)} placeholder="Max" aria-label="Maximum price in BDT" />
+          </div></fieldset>
+          <fieldset className="chip-filter"><legend>Rating</legend><div className="filter-chips">
+            {[5,4,3,2,1].map(n => <button type="button" key={n} className="filter-chip" aria-pressed={filters.rating.split(",").includes(String(n))} onClick={() => toggleFilter("rating", String(n))}>{n}★ & up</button>)}
+          </div></fieldset>
+        </div>
       </aside>
       <section className="shop-results" aria-label="Catalog results">
         <div className="results-bar">

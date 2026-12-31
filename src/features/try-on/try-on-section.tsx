@@ -1,61 +1,57 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Ruler, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { TryOnViewerProps } from "./try-on-viewer";
+import "./try-on.css";
 
-const TryOnViewer = lazy(() => import("./try-on-viewer").then(module => ({ default: module.TryOnViewer })));
+const tones = [
+  { id: "light", label: "Light", color: "#f1d2b5" },
+  { id: "medium", label: "Medium", color: "#d5a582" },
+  { id: "tan", label: "Tan", color: "#ac7655" },
+  { id: "deep", label: "Deep", color: "#704832" },
+];
 
-class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() {
-    return this.state.failed ? <div className="viewer-unavailable" role="alert">
-      <strong>Preview couldn’t load</strong><p>The viewer is temporarily unavailable. Please try again later.</p>
-    </div> : this.props.children;
-  }
-}
-
-export function TryOnSection({ productId, color }: { productId: string; color: string }) {
-  const [open, setOpen] = useState(false);
-  const [height, setHeight] = useState("170");
+export function TryOnSection({ productId: _productId, color: _color }: { productId: string; color: string }) {
+  const [unit, setUnit] = useState<"cm" | "ft">("cm");
+  const [heightCm, setHeightCm] = useState("170");
+  const [feet, setFeet] = useState("5");
+  const [inches, setInches] = useState("7");
   const [weight, setWeight] = useState("65");
   const [tone, setTone] = useState("medium");
-  const [measurements, setMeasurements] = useState<Pick<TryOnViewerProps, "heightCm" | "weightKg" | "skinTone">>({
-    heightCm: 170, weightKg: 65, skinTone: "medium",
-  });
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  function saveMeasurements(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const height = unit === "cm" ? Number(heightCm) : (Number(feet) * 12 + Number(inches)) * 2.54;
+    const kg = Number(weight);
+    if (!Number.isFinite(height) || height < 50 || height > 250 || !Number.isFinite(kg) || kg < 20 || kg > 350) {
+      setError("Enter a height from 50–250 cm and a weight from 20–350 kg.");
+      return;
+    }
+    setError(""); setSaved(true);
+  }
   return <div className="try-on-block">
-    <Button variant="outline" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="try-on-section">
-      {open ? "Close try on" : "Try on"}
-    </Button>
-    {open && <section id="try-on-section" className="try-on-section">
-      <h2>Virtual try on</h2>
-      <p>Adjust the sample measurements for the preview. These values stay on this page.</p>
-      <form onSubmit={event => {
-        event.preventDefault();
-        const h = Number(height), w = Number(weight);
-        if (!Number.isFinite(h) || h < 50 || h > 250 || !Number.isFinite(w) || w < 20 || w > 350) {
-          setError("Enter a height from 50–250 cm and a weight from 20–350 kg.");
-          return;
-        }
-        setError("");
-        setMeasurements({heightCm: h, weightKg: w, skinTone: tone});
-      }} noValidate>
-        <label>Height (cm)<Input type="number" value={height} onChange={e => setHeight(e.target.value)} /></label>
-        <label>Weight (kg)<Input type="number" value={weight} onChange={e => setWeight(e.target.value)} /></label>
-        <label>Skin tone<select value={tone} onChange={e => setTone(e.target.value)}>
-          {["light","medium","tan","deep"].map(t => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}
-        </select></label>
-        <Button type="submit" size="sm">Update preview</Button>
-      </form>
-      {error && <p className="detail-error" role="alert">{error}</p>}
-      <ViewerBoundary>
-        <Suspense fallback={<div className="viewer-loading" role="status"><Skeleton className="h-32 w-full" /><span>Loading preview…</span></div>}>
-          <TryOnViewer productId={productId} color={color} {...measurements} />
-        </Suspense>
-      </ViewerBoundary>
-    </section>}
+    <Dialog.Root>
+      <Dialog.Trigger asChild><Button variant="outline" className="try-on-trigger"><Sparkles size={16} /> Virtual try-on <span className="beta-pill">Coming soon</span></Button></Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="try-on-overlay" />
+        <Dialog.Content className="try-on-drawer" aria-describedby="try-on-description">
+          <div className="try-on-drawer-heading"><div><span className="page-kicker">Fitora virtual studio</span><Dialog.Title>Find your fit.</Dialog.Title><Dialog.Description id="try-on-description">Preview your sizing preferences for this style. Measurements stay on this device.</Dialog.Description></div><Dialog.Close className="try-on-close" aria-label="Close virtual try-on"><X size={20} /></Dialog.Close></div>
+          <form onSubmit={saveMeasurements} noValidate>
+            <div className="try-on-form-heading"><Ruler size={17} /><strong>Your measurements</strong></div>
+            <fieldset className="height-field"><legend>Height</legend><div className="unit-toggle" role="group" aria-label="Height unit">
+              <button type="button" aria-pressed={unit === "cm"} onClick={() => setUnit("cm")}>cm</button><button type="button" aria-pressed={unit === "ft"} onClick={() => setUnit("ft")}>ft / in</button>
+            </div>
+            {unit === "cm" ? <label className="try-on-field">Height in centimeters<Input type="number" min="50" max="250" value={heightCm} onChange={event => setHeightCm(event.target.value)} /></label> : <div className="feet-fields"><label className="try-on-field">Feet<Input type="number" min="1" max="8" value={feet} onChange={event => setFeet(event.target.value)} /></label><label className="try-on-field">Inches<Input type="number" min="0" max="11" value={inches} onChange={event => setInches(event.target.value)} /></label></div>}</fieldset>
+            <label className="try-on-field">Weight (kg)<Input type="number" min="20" max="350" value={weight} onChange={event => setWeight(event.target.value)} /></label>
+            <fieldset className="tone-field"><legend>Skin tone</legend><div className="tone-swatches">{tones.map(item => <button type="button" key={item.id} className="tone-swatch" aria-pressed={tone === item.id} aria-label={item.label} onClick={() => setTone(item.id)}><i style={{ backgroundColor: item.color }} /><span>{item.label}</span></button>)}</div></fieldset>
+            {error && <p className="detail-error" role="alert">{error}</p>}
+            <Button type="submit" className="try-on-save">Save fit preferences</Button>
+          </form>
+          <div className="try-on-coming-soon" role="status"><Sparkles size={19} /><div><strong>3D Try-On Coming Soon</strong><p>{saved ? "Your preferences are saved on this device. We’ll be ready to bring your look to life soon." : "Our virtual fitting room is in the works. Save your preferences and check back for your personalized preview."}</p></div></div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   </div>;
 }
-

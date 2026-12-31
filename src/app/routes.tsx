@@ -36,7 +36,7 @@ const storefrontPages = [
 export function AppRoutes() {
   const { pathname } = useLocation();
   return <AppErrorBoundary key={pathname}>
-    <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
+    <Suspense fallback={<div className="route-loading" role="status" aria-label="Loading page"><span className="route-skeleton route-skeleton-kicker"/><span className="route-skeleton route-skeleton-title"/><span className="route-skeleton route-skeleton-copy"/><span className="route-skeleton route-skeleton-grid"><i/><i/><i/></span></div>}>
       <Routes>
         <Route path="/styleguide" element={<StyleguidePage />} />
         <Route path="/fitora/admin/login" element={<StaffLoginPage />} />

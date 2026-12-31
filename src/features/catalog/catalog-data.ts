@@ -11,7 +11,7 @@ export type CatalogProduct = {
   slug: string; name: string; description: string; created_at: string;
   categories: Category | null;
   product_images: { storage_path: string; alt_text: string | null; sort_order: number }[];
-  product_variants: { sku: string; size: string; color: string; price_bdt: number; stock: number; stock_confirmed: boolean }[];
+  product_variants: { id: string; sku: string; size: string; color: string; price_bdt: number; stock: number; stock_confirmed: boolean }[];
   product_reviews: { rating: number }[];
 };
 export type ProductDetail = Omit<CatalogProduct, "product_variants"> & {
@@ -35,7 +35,7 @@ function normalizeProduct<T extends {attributes:Json}>(product:T):T&{attributes:
 }
 function productQuery(signal: AbortSignal) {
   return client().from("products").select(
-    "id,sku,brand,source_url,attributes,specs_verified,slug,name,description,created_at,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(sku,size,color,price_bdt,stock,stock_confirmed),product_reviews(rating)", { count: "exact" }
+    "id,sku,brand,source_url,attributes,specs_verified,slug,name,description,created_at,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(id,sku,size,color,price_bdt,stock,stock_confirmed),product_reviews(rating)", { count: "exact" }
   ).eq("is_active", true).order("created_at", { ascending: false }).order("id").abortSignal(signal);
 }
 export async function fetchCategories(signal: AbortSignal): Promise<Category[]> {
@@ -46,9 +46,9 @@ export async function fetchCategories(signal: AbortSignal): Promise<Category[]> 
 }
 export async function fetchNewArrivals(signal: AbortSignal): Promise<CatalogProduct[]> {
   if (await isDemoCatalog()) return demoCatalog().slice(0, 8);
-  const { data, error } = await productQuery(signal).limit(8);
+  const { data, error } = await productQuery(signal).limit(100);
   if (error) throw error;
-  return (data ?? []).map(normalizeProduct);
+  return (data ?? []).map(normalizeProduct).sort((a,b) => Number(b.product_variants.some(v => v.stock_confirmed && v.stock > 0)) - Number(a.product_variants.some(v => v.stock_confirmed && v.stock > 0))).slice(0, 8);
 }
 export async function fetchProduct(slug: string, signal: AbortSignal): Promise<ProductDetail | null> {
   if (await isDemoCatalog()) return demoCatalog().find(product => product.slug === slug) ?? null;

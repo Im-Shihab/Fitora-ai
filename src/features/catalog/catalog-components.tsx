@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, CircleAlert, Layers, Shirt, ShoppingBag, Sparkles, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CircleAlert, Heart, Layers, Shirt, ShoppingBag, Sparkles, Star } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping";
 import { CatalogConfigurationError, formatBdt, imageUrl, productRating, type CatalogProduct, type Category } from "./catalog-data";
 
 export function DataError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -45,22 +47,42 @@ export function ProductCard({ product, price }: { product: CatalogProduct; price
   const src = image && imageUrl(image.storage_path);
   const rating = productRating(product);
   const displayPrice = price ?? (product.product_variants.length ? Math.min(...product.product_variants.map(v => v.price_bdt)) : null);
-  const available = product.product_variants.some(v => v.stock > 0);
-  return <Link to={"/fitora/product/" + encodeURIComponent(product.slug)} className="product-card">
+  const available = product.product_variants.some(v => v.stock_confirmed && v.stock > 0);
+  const unconfirmed = product.product_variants.length > 0 && product.product_variants.every(v => !v.stock_confirmed);
+  const { wishlist, toggleWishlist, addCart } = useShopping();
+  const saved = wishlist.some(item => item.productId === product.id);
+  const toast = useToast();
+  const quickVariant = product.product_variants.find(v => v.stock_confirmed && v.stock > 0);
+  const savedProduct: SavedProduct = { productId: product.id, slug: product.slug, name: product.name, price: displayPrice, imagePath: image?.storage_path, color: quickVariant?.color };
+  function quickAdd(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault(); event.stopPropagation();
+    if (!quickVariant) return;
+    const ok = addCart({ ...savedProduct, variantId: quickVariant.id, size: quickVariant.size, color: quickVariant.color, unitPrice: quickVariant.price_bdt, stock: quickVariant.stock, quantity: 1 });
+    if (ok) { useCartDrawer.getState().setOpen(true); toast({ title: "Added to bag", description: product.name }); }
+    else toast({ title: "Stock limit reached", description: "Your bag already contains the available quantity." });
+  }
+  function wishlistToggle(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault(); event.stopPropagation(); toggleWishlist(savedProduct);
+    toast({ title: saved ? "Removed from wishlist" : "Saved to wishlist", description: product.name });
+  }
+  return <article className="product-card">
     <div className="product-image">
-      {src && !failed ? <img src={src} alt={image.alt_text || product.name} loading="lazy" decoding="async" onError={() => setFailed(true)} /> :
-        <div className="product-art"><ProductIllustration category={product.categories?.slug} /><span>{product.categories?.name ?? "Fitora"}</span></div>}
-      {!available && <span className="product-tag">Out of stock</span>}
-      <span className="product-arrow"><ArrowUpRight size={18} /></span>
+      <Link to={"/fitora/product/" + encodeURIComponent(product.slug)} className="product-image-link" aria-label={`View ${product.name}`}>
+        {src && !failed ? <img src={src} alt={image.alt_text || product.name} loading="lazy" decoding="async" onError={() => setFailed(true)} /> :
+          <div className="product-art"><ProductIllustration category={product.categories?.slug} /><span>{product.categories?.name ?? "Fitora"}</span></div>}
+      </Link>
+      {!available && <span className="product-tag">{unconfirmed ? "Availability unconfirmed" : "Out of stock"}</span>}
+      <button className="product-wishlist" type="button" onClick={wishlistToggle} aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`} aria-pressed={saved}><Heart size={17} fill={saved ? "currentColor" : "none"} /></button>
+      {available ? <button className="product-quick-add" type="button" onClick={quickAdd}><ShoppingBag size={14} /> Quick add</button> : <Link className="product-arrow" to={"/fitora/product/" + encodeURIComponent(product.slug)} aria-label={`View ${product.name}`}><ArrowUpRight size={18} /></Link>}
     </div>
     <div className="product-card-info">
       <div className="product-category">{product.categories?.name ?? "Collection"}</div>
-      <h3>{product.name}</h3>
+      <h3><Link to={"/fitora/product/" + encodeURIComponent(product.slug)}>{product.name}</Link></h3>
       <div className="product-meta"><strong>{displayPrice === null ? "Price unavailable" : formatBdt(displayPrice)}</strong>
         {rating !== null && <span><Star size={14} fill="currentColor" /> {rating.toFixed(1)}</span>}
       </div>
     </div>
-  </Link>;
+  </article>;
 }
 const categoryIcons = [Shirt, Layers, ShoppingBag, Sparkles];
 export function CategoryTile({ category, index, cover }: { category: Category; index: number; cover?: CatalogProduct }) {
@@ -68,7 +90,7 @@ export function CategoryTile({ category, index, cover }: { category: Category; i
   const Icon = categoryIcons[index % categoryIcons.length];
   const image = cover && [...cover.product_images].sort((a,b) => a.sort_order - b.sort_order)[0];
   const src = image && imageUrl(image.storage_path);
-  return <Link className={`category-tile category-feature category-tone-${index % 4}`} to={`/fitora/shop?category=${encodeURIComponent(category.slug)}`}>
+  return <Link data-category={category.slug} className={`category-tile category-feature category-tone-${index % 4}`} to={`/fitora/shop?category=${encodeURIComponent(category.slug)}`}>
     <div className="category-feature-image">
       {src && !imageFailed ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} /> : <Icon size={64} strokeWidth={1} aria-hidden="true" />}
     </div>

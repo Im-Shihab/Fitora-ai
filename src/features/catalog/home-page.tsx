@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { CatalogConfigurationError, fetchCategories, fetchNewArrivals } from "./catalog-data";
+import { CatalogConfigurationError, fetchCategories, fetchCatalog, fetchNewArrivals, type CatalogProduct } from "./catalog-data";
 import { CategoryTile, DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "./catalog-components";
 import "./catalog.css";
 
@@ -9,12 +9,18 @@ export function HomePage() {
   const retry = (count: number, error: Error) => !(error instanceof CatalogConfigurationError) && count < 1;
   const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: ({signal}) => fetchCategories(signal), retry, staleTime: 60_000 });
   const arrivals = useQuery({ queryKey: ["catalog", "arrivals"], queryFn: ({signal}) => fetchNewArrivals(signal), retry, staleTime: 60_000 });
+  const catalog = useQuery({ queryKey: ["catalog", "all"], queryFn: ({signal}) => fetchCatalog(signal), retry, staleTime: 60_000 });
   const categoryOrder = ["coats-and-jackets", "coordinated-sets", "dresses", "maternity", "skirts-and-pants", "tops", "tunics"];
   const orderedCategories = categories.data ? [...categories.data].sort((a,b) => {
     const rankA = categoryOrder.indexOf(a.slug);
     const rankB = categoryOrder.indexOf(b.slug);
     return (rankA < 0 ? categoryOrder.length : rankA) - (rankB < 0 ? categoryOrder.length : rankB) || a.name.localeCompare(b.name);
   }) : [];
+  function coverFor(slug: string): CatalogProduct | undefined {
+    const products = catalog.data?.filter(product => product.categories?.slug === slug && product.product_images.length) ?? [];
+    const terms = slug === "coats-and-jackets" ? /coat|jacket|blazer|outer/i : slug === "skirts-and-pants" ? /pant|trouser|skirt/i : undefined;
+    return products.find(product => terms?.test(product.name)) ?? products.find(product => product.product_variants.some(v => v.stock_confirmed && v.stock > 0)) ?? products[0];
+  }
   return <div className="catalog-home">
     <section className="catalog-hero">
       <div className="catalog-hero-copy">
@@ -22,8 +28,8 @@ export function HomePage() {
         <h1>Made for<br /><em>your moments.</em></h1>
         <p>Thoughtful pieces, effortless style. Find the looks that feel like you.</p>
         <div className="catalog-hero-actions">
-          <Link to="/fitora/shop" className="home-cta">Virtual Try-On <ArrowRight size={18} /></Link>
-          <Link to="/fitora/shop" className="hero-secondary-link">Explore the collection</Link>
+          <Link to="/fitora/shop" className="home-cta">Shop the collection <ArrowRight size={18} /></Link>
+          <Link to="/fitora/shop" className="hero-secondary-link">Virtual Try-On <span className="beta-pill">Coming soon</span></Link>
         </div>
       </div>
       <div className="catalog-hero-art"><img src="/fitora-virtual-fitting-studio.png" alt="Two models previewing outfits in Fitora’s virtual fashion fitting studio" fetchPriority="high" /></div>
@@ -35,7 +41,7 @@ export function HomePage() {
       {categories.isPending ? <div className="category-grid category-feature-grid" role="status" aria-label="Loading categories">{Array.from({length:7},(_,i) => <div key={i} className="category-placeholder" />)}</div> :
        categories.isError ? <DataError error={categories.error} retry={() => void categories.refetch()} /> :
        !categories.data.length ? <EmptyCatalog title="No categories yet">Categories will appear here when the catalog is ready.</EmptyCatalog> :
-       <div className="category-grid category-feature-grid">{orderedCategories.map((category,index) => <CategoryTile key={category.id} category={category} index={index} cover={arrivals.data?.find(product => product.categories?.id === category.id)} />)}</div>}
+       <div className="category-grid category-feature-grid">{orderedCategories.map((category,index) => <CategoryTile key={category.id} category={category} index={index} cover={coverFor(category.slug)} />)}</div>}
     </section>
     <section className="catalog-section">
       <div className="catalog-section-heading"><div><div className="page-kicker">Just in</div><h2>New arrivals</h2></div>

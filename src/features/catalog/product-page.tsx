@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,6 +63,16 @@ function Reviews({ productId }: { productId: string }) {
   </section>;
 }
 
+function attributeLabel(value: string) {
+  const known: Record<string,string> = { cut_fit: "Cut / Fit", collar_neck: "Collar / Neck", care: "Care", colour: "Color", color: "Color", fabric: "Fabric", sleeve: "Sleeve" };
+  return known[value.toLowerCase()] ?? value.replace(/[_-]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
+}
+function compareSizes(a: string, b: string) {
+  const order = ["XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL"];
+  const left = order.indexOf(a.toUpperCase()), right = order.indexOf(b.toUpperCase());
+  return left >= 0 && right >= 0 ? left - right : left >= 0 ? -1 : right >= 0 ? 1 : a.localeCompare(b, undefined, { numeric: true });
+}
+
 function Related({ product }: { product: ProductDetail }) {
   const categoryId = product.categories?.id;
   const related = useQuery({
@@ -89,7 +99,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
   const recordView = useDiscovery(state => state.recordView);
   useEffect(() => { recordView(product.id, variant?.color); }, [recordView, product.id, variant?.color]);
   const colors = [...new Set(variants.map(v => v.color))];
-  const sizes = [...new Set(variants.map(v => v.size))];
+  const sizes = [...new Set(variants.map(v => v.size))].sort(compareSizes);
   const { wishlist, toggleWishlist, addCart } = useShopping();
   const saved = wishlist.some(item => item.productId === product.id);
   const toast = useToast();
@@ -120,13 +130,9 @@ function ProductContent({ product }: { product: ProductDetail }) {
         <h1>{product.name}</h1>
         <div className="detail-price">{variant ? formatBdt(variant.price_bdt) : "Price unavailable"}</div>
         <p className="detail-description">{product.description}</p>
-        {product.source_url && <p className="local-shopping-note">
-          <a href={product.source_url} target="_blank" rel="noreferrer">View source listing</a>
+        {product.source_url && <p className="local-shopping-note source-listing">
+          <a href={product.source_url} target="_blank" rel="noreferrer">View source listing <ArrowUpRight size={14} /></a><span>Opens the partner product page in a new tab.</span>
         </p>}
-        {Object.keys(product.attributes).length > 0 && <section className="product-source-specs" aria-label="Product specifications">
-          <h2>Product details {product.specs_verified ? "· Verified" : "· Listing data"}</h2>
-          <dl>{Object.entries(product.attributes).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        </section>}
         <div className="detail-options">
           <fieldset><legend>Color {variant && <span>· {variant.color}</span>}</legend>
             <div className="option-row">{colors.map(color => <button key={color} type="button" aria-pressed={variant?.color === color} onClick={() => chooseColor(color)}>{color}</button>)}</div>
@@ -149,7 +155,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
             <span aria-live="polite">{quantity}</span>
             <button aria-label="Increase quantity" disabled={!variant || quantity >= variant.stock} onClick={() => setQuantity(q => q+1)}><Plus size={16} /></button>
           </div>
-          <Button className="add-cart-button" disabled={!variant || !variant.stock_confirmed || variant.stock < 1} onClick={add}><ShoppingBag size={18} /> Add to cart</Button>
+          <Button className="add-cart-button" disabled={!variant || !variant.stock_confirmed || variant.stock < 1} onClick={add}><ShoppingBag size={18} /> Add to bag</Button>
           <Button variant="outline" className="wishlist-button" aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}
             onClick={() => {toggleWishlist(savedProduct); toast({title:saved ? "Removed from wishlist" : "Saved to wishlist", description:product.name});}}>
             <Heart size={19} fill={saved ? "currentColor" : "none"} />
@@ -158,6 +164,10 @@ function ProductContent({ product }: { product: ProductDetail }) {
         <Link className="catalog-text-link" to={`/fitora/account/messages?product=${encodeURIComponent(product.id)}`}>Ask about this product</Link>
         <p className="local-shopping-note">Cart and wishlist are saved on this device.</p>
         <TryOnSection productId={product.id} color={variant?.color ?? ""} />
+        {Object.keys(product.attributes).length > 0 && <section className="product-source-specs" aria-label="Product specifications">
+          <h2>Product details {product.specs_verified ? "· Verified" : "· Listing data"}</h2>
+          <dl>{Object.entries(product.attributes).map(([label,value])=><div key={label}><dt>{attributeLabel(label)}</dt><dd>{value}</dd></div>)}</dl>
+        </section>}
       </div>
     </div>
     <Reviews productId={product.id} />
@@ -169,7 +179,7 @@ export function ProductPage() {
   const { slug = "" } = useParams();
   const product = useQuery({ queryKey: ["catalog", "product", slug], queryFn: ({signal}) => fetchProduct(slug, signal), enabled: !!slug, retry, staleTime: 60_000 });
   if (product.isPending) return <div className="detail-layout" role="status" aria-label="Loading product">
-    <Skeleton className="aspect-[4/5] w-full" /><div className="space-y-4"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div>
+    <Skeleton className="aspect-[3/4] w-full" /><div className="space-y-4"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div>
   </div>;
   if (product.isError) return <DataError error={product.error} retry={() => void product.refetch()} />;
   if (!product.data) return <div><EmptyCatalog title="Product not found">This style may no longer be available.</EmptyCatalog><Link className="catalog-text-link mt-4" to="/fitora/shop">Back to shop</Link></div>;

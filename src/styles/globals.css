@@ -19,7 +19,7 @@
 
 :root {
   color-scheme: light;
-  --background: #faf8f4;
+  --background: #faf7f2;
   --foreground: #272321;
   --surface: #fffefa;
   --muted: #766e68;
@@ -28,7 +28,7 @@
   --brand-foreground: #fffaf6;
   --accent: #ead1d6;
   --danger: #b42b39;
-  --font-body: "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Helvetica Neue", Arial, "Hind Siliguri", "Noto Sans Bengali", sans-serif;
   --font-editorial: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --radius-small: 3px;
   --radius-medium: 5px;
@@ -59,6 +59,7 @@
 * { border-color: var(--line); }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-body); }
+h1, h2, h3 { font-family: var(--font-editorial); font-weight: 400; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }

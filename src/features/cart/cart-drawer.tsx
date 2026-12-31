@@ -11,7 +11,7 @@ export function CartDrawer() {
   const count = useShopping(state => state.cart.reduce((sum, item) => sum + item.quantity, 0));
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger asChild>
-      <button className="shell-icon cart-trigger" aria-label={`Cart, ${count} items`} title="Cart">
+      <button className="shell-icon cart-trigger" aria-label={`Bag, ${count} items`} title="Bag">
         <ShoppingBag size={21} />{count > 0 && <span className="cart-count">{count > 99 ? "99+" : count}</span>}
       </button>
     </Dialog.Trigger>
@@ -19,10 +19,10 @@ export function CartDrawer() {
       <Dialog.Overlay className="drawer-overlay" />
       <Dialog.Content className="cart-drawer">
         <div className="cart-drawer-heading">
-          <Dialog.Title>Shopping cart <span>({count})</span></Dialog.Title>
-          <Dialog.Close className="shell-icon" aria-label="Close cart"><X size={21} /></Dialog.Close>
+          <Dialog.Title>Shopping Bag <span>({count})</span></Dialog.Title>
+        <Dialog.Close className="shell-icon" aria-label="Close bag"><X size={21} /></Dialog.Close>
         </div>
-        <Dialog.Description className="sr-only">Review and update items in your cart.</Dialog.Description>
+        <Dialog.Description className="sr-only">Review and update items in your bag.</Dialog.Description>
         <Suspense fallback={<p className="cart-message" role="status">Loading cart…</p>}>
           <CartContent drawer onNavigate={() => setOpen(false)} />
         </Suspense>
