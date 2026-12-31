@@ -1,0 +1,9 @@
+.media-switch, .model-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.media-switch button, .model-controls button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--foreground); font-size: 14px; }
+.media-switch button[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); font-weight: 700; }
+.model-canvas { position: relative; aspect-ratio: 4/5; max-height: 720px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.model-canvas canvas { display: block; touch-action: none; }
+.model-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--muted); }
+.model-hint, .model-notice { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.model-controls button:disabled { opacity: .45; }
+@media (max-width: 760px) { .model-canvas { max-height: 520px; } }

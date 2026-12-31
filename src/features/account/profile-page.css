@@ -1,0 +1,15 @@
+.profile-page { max-width: 720px; }
+.profile-page h1 { margin: 8px 0; font-size: clamp(38px, 5vw, 64px); line-height: 1.05; font-weight: 800; letter-spacing: -.06em; }
+.profile-intro, .profile-notice { color: var(--muted); line-height: 1.5; }
+.profile-panel { margin-top: 24px; padding: clamp(20px, 4vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.profile-panel h2 { font-size: 24px; font-weight: 800; letter-spacing: -.04em; }
+.profile-notice { margin-top: 5px; font-size: 14px; }
+.profile-panel form { display: grid; gap: 18px; margin-top: 24px; }
+.profile-field { display: grid; gap: 6px; }
+.profile-field label { font-size: 14px; font-weight: 700; }
+.profile-field label span { color: var(--muted); font-weight: 400; }
+.profile-field [aria-invalid="true"] { border-color: var(--danger); }
+.profile-error { color: var(--danger); font-size: 13px; }
+.profile-status { color: var(--muted); font-size: 14px; }
+.profile-panel form button { justify-self: start; }
+.profile-orders-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; color: var(--brand); font-size: 14px; font-weight: 700; }

@@ -1,0 +1,447 @@
+// Manually derived from supabase/drafts/001_schema.sql. Regenerate from a database once finalized.
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string | null;
+          phone: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name?: string | null;
+          phone?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string | null;
+          phone?: string | null;
+          created_at?: string;
+        };
+        Relationships: [        ];
+      };
+      staff_roles: {
+        Row: {
+          user_id: string;
+          role: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          role: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          role?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "staff_roles_user_id_fkey"; columns: ["user_id"]; isOneToOne: true; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+      categories: {
+        Row: {
+          id: string;
+          name: string;
+          slug: string;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          slug: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          slug?: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Relationships: [        ];
+      };
+      products: {
+        Row: {
+          id: string;
+          category_id: string;
+          model_path: string | null;
+          name: string;
+          slug: string;
+          description: string;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          category_id: string;
+          model_path?: string | null;
+          name: string;
+          slug: string;
+          description?: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          category_id?: string;
+          model_path?: string | null;
+          name?: string;
+          slug?: string;
+          description?: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "products_category_id_fkey"; columns: ["category_id"]; isOneToOne: false; referencedRelation: "categories"; referencedColumns: ["id"] },
+        ];
+      };
+      product_images: {
+        Row: {
+          id: string;
+          product_id: string;
+          storage_path: string;
+          alt_text: string | null;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          product_id: string;
+          storage_path: string;
+          alt_text?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          product_id?: string;
+          storage_path?: string;
+          alt_text?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "product_images_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      product_variants: {
+        Row: {
+          id: string;
+          product_id: string;
+          sku: string;
+          size: string;
+          color: string;
+          price_bdt: number;
+          stock: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          product_id: string;
+          sku: string;
+          size: string;
+          color: string;
+          price_bdt: number;
+          stock?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          product_id?: string;
+          sku?: string;
+          size?: string;
+          color?: string;
+          price_bdt?: number;
+          stock?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "product_variants_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      addresses: {
+        Row: {
+          id: string;
+          user_id: string;
+          recipient_name: string;
+          phone: string;
+          address_line: string;
+          city: string;
+          district: string | null;
+          postal_code: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          recipient_name: string;
+          phone: string;
+          address_line: string;
+          city: string;
+          district?: string | null;
+          postal_code?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          recipient_name?: string;
+          phone?: string;
+          address_line?: string;
+          city?: string;
+          district?: string | null;
+          postal_code?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "addresses_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+      wishlist_items: {
+        Row: {
+          id: string;
+          user_id: string;
+          product_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          product_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          product_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "wishlist_items_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "wishlist_items_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      cart_items: {
+        Row: {
+          id: string;
+          user_id: string;
+          variant_id: string;
+          quantity: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          variant_id: string;
+          quantity?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          variant_id?: string;
+          quantity?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "cart_items_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "cart_items_variant_id_fkey"; columns: ["variant_id"]; isOneToOne: false; referencedRelation: "product_variants"; referencedColumns: ["id"] },
+        ];
+      };
+      delivery_zones: {
+        Row: { code: string; label: string; fee_bdt: number };
+        Insert: { code: string; label: string; fee_bdt: number };
+        Update: { code?: string; label?: string; fee_bdt?: number };
+        Relationships: [];
+      };
+      orders: {
+        Row: {
+          id: string;
+          user_id: string;
+          status: string;
+          shipping_address: Json;
+          subtotal_bdt: number;
+          shipping_bdt: number;
+          payment_method: string;
+          payment_status: string;
+          total_bdt: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          status: string;
+          shipping_address: Json;
+          subtotal_bdt: number;
+          shipping_bdt?: number;
+          payment_method?: string;
+          payment_status?: string;
+          total_bdt?: never;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          status?: string;
+          shipping_address?: Json;
+          subtotal_bdt?: number;
+          shipping_bdt?: number;
+          payment_method?: string;
+          payment_status?: string;
+          total_bdt?: never;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "orders_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+      order_items: {
+        Row: {
+          id: string;
+          order_id: string;
+          variant_id: string | null;
+          product_name: string;
+          size: string;
+          color: string;
+          unit_price_bdt: number;
+          quantity: number;
+          line_total_bdt: number;
+        };
+        Insert: {
+          id?: string;
+          order_id: string;
+          variant_id?: string | null;
+          product_name: string;
+          size: string;
+          color: string;
+          unit_price_bdt: number;
+          quantity: number;
+          line_total_bdt?: never;
+        };
+        Update: {
+          id?: string;
+          order_id?: string;
+          variant_id?: string | null;
+          product_name?: string;
+          size?: string;
+          color?: string;
+          unit_price_bdt?: number;
+          quantity?: number;
+          line_total_bdt?: never;
+        };
+        Relationships: [
+          { foreignKeyName: "order_items_order_id_fkey"; columns: ["order_id"]; isOneToOne: false; referencedRelation: "orders"; referencedColumns: ["id"] },
+          { foreignKeyName: "order_items_variant_id_fkey"; columns: ["variant_id"]; isOneToOne: false; referencedRelation: "product_variants"; referencedColumns: ["id"] },
+        ];
+      };
+      product_reviews: {
+        Row: {
+          id: string;
+          user_id: string;
+          product_id: string;
+          rating: number;
+          body: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          product_id: string;
+          rating: number;
+          body?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          product_id?: string;
+          rating?: number;
+          body?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "product_reviews_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "product_reviews_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      product_views: {
+        Row: {
+          id: string;
+          user_id: string;
+          product_id: string;
+          viewed_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          product_id: string;
+          viewed_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          product_id?: string;
+          viewed_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "product_views_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "product_views_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      messages: {
+        Row: {
+          id: string;
+          user_id: string;
+          sender_id: string | null;
+          sender_kind: string;
+          body: string;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          sender_id?: string | null;
+          sender_kind: string;
+          body: string;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          sender_id?: string | null;
+          sender_kind?: string;
+          body?: string;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "messages_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "messages_sender_id_fkey"; columns: ["sender_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      draft_create_cod_order: {
+        Args: { p_user_id: string; p_shipping_address: Json; p_delivery_zone: string; p_items: Json };
+        Returns: string;
+      };
+    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
+
+export type Tables<Name extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][Name]["Row"];
+

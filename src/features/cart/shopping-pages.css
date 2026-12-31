@@ -1,0 +1,12 @@
+.shopping-page { max-width: 900px; }
+.shopping-page h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 800; letter-spacing: -.06em; line-height: 1.1; margin: 8px 0 20px; }
+.shopping-list { display: grid; gap: 10px; }
+.shopping-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.shopping-item-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 150px; }
+.shopping-thumb { width: 50px; height: 62px; flex: none; background: var(--line); border-radius: 4px; overflow: hidden; }
+.shopping-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.shopping-row p, .shopping-row label { font-size: 13px; color: var(--muted); }
+.shopping-row input { width: 64px; margin-left: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--background); color: var(--foreground); }
+.shopping-total { display: flex; justify-content: space-between; margin-top: 20px; font-weight: 700; }
+.shopping-footer { margin-top: 20px; }
+

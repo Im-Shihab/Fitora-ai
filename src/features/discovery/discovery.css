@@ -1,0 +1,7 @@
+.discovery-page h1 { display: flex; align-items: center; gap: 12px; font-size: clamp(40px, 6vw, 72px); line-height: 1.1; font-weight: 800; letter-spacing: -.06em; margin: 8px 0; }
+.discovery-page h1 svg { color: var(--accent); }
+.discovery-page h2 { font-size: clamp(24px, 3vw, 36px); font-weight: 750; letter-spacing: -.04em; margin: 24px 0 8px; }
+.discovery-intro { color: var(--muted); margin: 8px 0 16px; }
+.discovery-toolbar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 16px 0 24px; }
+.discovery-toolbar a, .discovery-toolbar button { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.recommendation-reason { font-size: 13px; color: var(--muted); padding: 8px 0 12px; }

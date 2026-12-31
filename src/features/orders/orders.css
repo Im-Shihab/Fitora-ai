@@ -1,0 +1,16 @@
+.order-panel { margin-bottom: 14px; }
+.order-panel { padding: clamp(18px, 3vw, 30px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.order-panel h2 { font-size: 21px; font-weight: 800; letter-spacing: -.04em; margin-bottom: 12px; }
+.order-item { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 9px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+.order-item strong { white-space: nowrap; }
+.order-panel > button, .order-panel > a { margin-top: 14px; }
+.order-muted, .order-empty p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.order-empty svg { color: var(--brand); margin-bottom: 8px; }
+.order-timeline { margin: 16px 0; }
+.order-timeline ol { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.order-timeline li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.stage-dot { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; }
+.stage-complete { color: var(--brand) !important; font-weight: 700; }
+.stage-complete .stage-dot { background: var(--brand); color: var(--brand-foreground); border-color: var(--brand); }
+.order-cancelled { color: var(--danger); font-weight: 700; }
+
