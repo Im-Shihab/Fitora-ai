@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBdt } from "@/features/catalog/catalog-data";
 import { OrderStatusTimeline } from "@/features/orders/order-pages";
-import { adminOrder, adminOrders, markCodOrderPaid, nextOrderStatuses, orderStatuses, updateOrderNotes, updateOrderStatus, updateOrderTracking, type AdminOrderDetail } from "./admin-data";
+import { adminOrder, adminOrderHistory, adminOrders, markCodOrderPaid, nextOrderStatuses, orderStatuses, updateOrderNotes, updateOrderStatus, updateOrderTracking, type AdminOrderDetail } from "./admin-data";
 import { AdminEmpty, AdminHeading, AdminState, useAdminRefresh } from "./admin-ui";
 
 export function OrdersAdminPage() {
@@ -49,6 +49,11 @@ function OrderEditor({order}:{order:AdminOrderDetail}) {
   const tracking = useMutation({mutationFn:() => updateOrderTracking(order.id,carrier,trackingNumber,trackingUrl),onSuccess:refresh});
   const saveNotes = useMutation({mutationFn:() => updateOrderNotes(order.id, notes), onSuccess:refresh});
   const markPaid = useMutation({mutationFn:() => markCodOrderPaid(order.id),onSuccess:refresh});
+  const history = useQuery({
+    queryKey: ["admin", "order-history", order.id],
+    queryFn: ({ signal }) => adminOrderHistory(order.id, signal),
+    retry: 0,
+  });
   const address = order.shipping_address;
   const addressText = address && typeof address === "object" && !Array.isArray(address)
     ? ["recipient_name","phone","address_line","city","district","delivery_zone"].map(k => address[k]).filter(v => typeof v === "string" && v).join(" · ")
@@ -85,7 +90,21 @@ function OrderEditor({order}:{order:AdminOrderDetail}) {
     <section className="admin-panel"><h2>Items</h2>
       {order.order_items.map(i => <div className="admin-item-row" key={i.id}><span>{i.product_name} · {i.size} / {i.color} × {i.quantity}</span><strong>{formatBdt(i.line_total_bdt)}</strong></div>)}
       <div className="admin-item-row"><span>Delivery</span><strong>{formatBdt(order.shipping_bdt)}</strong></div>
-      <div className="admin-item-row"><span>Total</span><strong>{formatBdt(order.total_bdt)}</strong></div>
+      {order.discount_bdt > 0 && <div className="admin-item-row"><span>Coupon discount ({order.coupon_code || "—"})</span><strong>-{formatBdt(order.discount_bdt)}</strong></div>}
+      <div className="admin-item-row"><span>Total</span><strong>{formatBdt(order.final_total_bdt ?? order.total_bdt)}</strong></div>
+    </section>
+    <section className="admin-panel"><h2>Status history</h2>
+      {history.isPending ? <p className="admin-note">Loading history…</p> :
+       !history.data?.length ? <p className="admin-note">No status transitions recorded yet.</p> : (
+        <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>When</th><th>From</th><th>To</th></tr></thead>
+          <tbody>{history.data.map(h => <tr key={h.id}>
+            <td>{new Date(h.created_at).toLocaleString("en-BD")}</td>
+            <td>{h.from_status ?? "created"}</td>
+            <td><span className="admin-badge">{h.to_status}</span></td>
+          </tr>)}</tbody>
+        </table></div>
+      )}
     </section>
     <section className="admin-panel"><h2>Internal order notes</h2>
       <form className="admin-form" onSubmit={e => { e.preventDefault(); saveNotes.mutate(); }}>

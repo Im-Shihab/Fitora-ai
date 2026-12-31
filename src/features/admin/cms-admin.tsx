@@ -22,6 +22,7 @@ import {
 } from "@/features/cms/cms-data";
 import { slugify } from "./admin-data";
 import { AdminEmpty, AdminHeading, AdminState } from "./admin-ui";
+import { MediaPickerButton } from "./media-picker";
 
 type Tab = "homepage" | "pages" | "navigation" | "media";
 
@@ -83,7 +84,10 @@ function HomepageTab() {
         </div>
         <label>Headline<Input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></label>
         <label>Body copy<textarea rows={3} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} /></label>
-        <label>Image path / URL (optional)<Input value={form.image_path} onChange={e => setForm({ ...form, image_path: e.target.value })} placeholder="/fitora-virtual-fitting-studio.png or cms/..." /></label>
+        <div className="admin-actions">
+          <label className="flex-1">Image path / URL (optional)<Input value={form.image_path} onChange={e => setForm({ ...form, image_path: e.target.value })} placeholder="/fitora-virtual-fitting-studio.png or cms/..." /></label>
+          <MediaPickerButton onSelect={path => setForm(prev => ({ ...prev, image_path: path }))} />
+        </div>
         <div className="admin-field-grid">
           <label>CTA label<Input value={form.cta_label} onChange={e => setForm({ ...form, cta_label: e.target.value })} /></label>
           <label>CTA URL<Input value={form.cta_url} onChange={e => setForm({ ...form, cta_url: e.target.value })} placeholder="/fitora/shop" /></label>

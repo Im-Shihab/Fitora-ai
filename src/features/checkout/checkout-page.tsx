@@ -13,6 +13,7 @@ import { useCartAvailability } from "@/features/cart/cart-availability";
 import { cartSubtotal, useShopping } from "@/stores/shopping";
 import { supabase } from "@/lib/supabase";
 import { fetchDeliveryZones, placeCodOrder, previewZones } from "./checkout-data";
+import { validateCouponRemote } from "@/features/cms/cms-data";
 import { isDemoCatalog } from "@/features/catalog/catalog-source";
 import { useDemoStore } from "@/features/catalog/demo-store";
 import { useAuth } from "@/features/auth/auth-context";
@@ -38,6 +39,10 @@ export function CheckoutPage() {
   const [review, setReview] = useState<CheckoutForm | null>(null);
   const [orderError, setOrderError] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number; message: string } | null>(null);
+  const [couponError, setCouponError] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
   const placingRef = useRef(false);
   const requestId = useRef(crypto.randomUUID());
   const onlineRequestId = useRef(crypto.randomUUID());
@@ -62,9 +67,28 @@ export function CheckoutPage() {
     defaultValues: review ?? { recipient: "", phone: "", address: "", city: "", district: "", zone: "", payment: "cash_on_delivery" },
   });
   const subtotal = cartSubtotal(cart);
+  const discount = appliedCoupon ? Math.min(appliedCoupon.discount, subtotal) : 0;
   const selectedZone = watch("zone");
   const zone = zones.find(z => z.code === (review?.zone ?? selectedZone));
   const blocked = availability.failed || cart.some(item => item.stock < item.quantity || item.stock < 1);
+  async function applyCoupon() {
+    setCouponError("");
+    const code = couponInput.trim().toUpperCase();
+    if (!code) { setCouponError("Enter a coupon code."); return; }
+    setCheckingCoupon(true);
+    try {
+      const result = await validateCouponRemote(code, subtotal);
+      if (!result.valid) {
+        setAppliedCoupon(null);
+        setCouponError(result.message);
+      } else {
+        setAppliedCoupon({ code: result.code, discount: Number(result.discount_bdt), message: result.message });
+      }
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponError(err instanceof Error ? err.message : "Could not validate coupon.");
+    } finally { setCheckingCoupon(false); }
+  }
   async function placeOrder() {
     if (placingRef.current || !review || !zone || blocked) return;
     placingRef.current = true;
@@ -87,7 +111,7 @@ export function CheckoutPage() {
         return;
       }
       const id = demo ? useDemoStore.getState().placeOrder(cart,address,zone.fee_bdt)
-        : await placeCodOrder({...review, cart}, requestId.current);
+        : await placeCodOrder({...review, cart, couponCode: appliedCoupon?.code ?? null}, requestId.current);
       useShopping.setState({cart: []});
       void queryClient.invalidateQueries({queryKey: ["catalog"]});
       void queryClient.invalidateQueries({queryKey: ["admin"]});
@@ -166,8 +190,24 @@ export function CheckoutPage() {
           <strong>{formatBdt(Math.round(item.unitPrice * 100) * item.quantity / 100)}</strong>
         </div>)}
         <div className="checkout-summary-line"><span>Subtotal</span><strong>{formatBdt(subtotal)}</strong></div>
+        {!demo && review?.payment !== "online" && <div className="mt-3 space-y-2">
+          <div className="flex gap-2">
+            <Input type="text" placeholder="Coupon code" aria-label="Coupon code" value={couponInput}
+              onChange={e => setCouponInput(e.target.value.toUpperCase())} disabled={checkingCoupon || !!appliedCoupon} />
+            {appliedCoupon ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => { setAppliedCoupon(null); setCouponInput(""); setCouponError(""); }}>Remove</Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" disabled={checkingCoupon || !couponInput.trim()} onClick={() => void applyCoupon()}>
+                {checkingCoupon ? "…" : "Apply"}
+              </Button>
+            )}
+          </div>
+          {appliedCoupon && <p className="checkout-notice" role="status">{appliedCoupon.message}</p>}
+          {couponError && <p className="checkout-error" role="alert">{couponError}</p>}
+        </div>}
+        {discount > 0 && <div className="checkout-summary-line"><span>Discount ({appliedCoupon?.code})</span><strong>-{formatBdt(discount)}</strong></div>}
         <div className="checkout-summary-line"><span>Delivery</span><strong>{zone ? formatBdt(zone.fee_bdt) : "At review"}</strong></div>
-        {zone && <div className="checkout-summary-line checkout-total"><span>Estimated total</span><strong>{formatBdt(subtotal + zone.fee_bdt)}</strong></div>}
+        {zone && <div className="checkout-summary-line checkout-total"><span>Estimated total</span><strong>{formatBdt(Math.max(0, subtotal - discount) + zone.fee_bdt)}</strong></div>}
         {demo && <p className="checkout-notice">Illustrative delivery rates for this local demo.</p>}
         {!demo && rates.isError && <p className="checkout-notice">Live delivery rates are unavailable. No illustrative rate will be used for an order.</p>}
         {availability.failed && <p className="checkout-notice">Stock couldn’t be refreshed. Prices and availability may have changed.</p>}

@@ -51,7 +51,8 @@ export async function adminProduct(id: string, signal: AbortSignal): Promise<Adm
   if (error) throw new Error(error.message);
   return data;
 }
-export type ProductInput = Pick<Tables<"products">, "name" | "slug" | "description" | "category_id" | "is_active" | "model_path">;
+export type ProductInput = Pick<Tables<"products">, "name" | "slug" | "description" | "category_id" | "is_active" | "model_path"> &
+  Partial<Pick<Tables<"products">, "status" | "is_featured" | "compare_at_price_bdt" | "seo_title" | "seo_description">>;
 export async function saveProduct(input: ProductInput, id?: string): Promise<string> {
   if (await isDemoCatalog()) {
     const state = useDemoStore.getState();
@@ -62,9 +63,11 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<str
     const product = {
       ...input, id: productId, sku: existing?.sku ?? null, brand: existing?.brand ?? "Fitora",
       source_url: existing?.source_url ?? null, attributes: existing?.attributes ?? {}, specs_verified: existing?.specs_verified ?? false,
-      status: input.is_active ? "published" : "archived", is_featured: existing?.is_featured ?? false,
-      compare_at_price_bdt: existing?.compare_at_price_bdt ?? null, seo_title: existing?.seo_title ?? null,
-      seo_description: existing?.seo_description ?? null,
+      status: input.status ?? (input.is_active ? "published" : "archived"),
+      is_featured: input.is_featured ?? existing?.is_featured ?? false,
+      compare_at_price_bdt: input.compare_at_price_bdt ?? existing?.compare_at_price_bdt ?? null,
+      seo_title: input.seo_title ?? existing?.seo_title ?? null,
+      seo_description: input.seo_description ?? existing?.seo_description ?? null,
       created_at: existing?.created_at ?? new Date().toISOString(),
       updated_at: new Date().toISOString(),
       product_images: existing?.product_images ?? [], product_variants: existing?.product_variants ?? [],
@@ -85,16 +88,21 @@ export async function archiveProduct(id: string, active: boolean) {
   const { error } = await db().from("products").update({is_active:active}).eq("id", id).select("id").single();
   if (error) throw new Error(error.message);
 }
-export async function saveCategory(input: Pick<AdminCategory, "name" | "slug" | "is_active">, id?: string) {
+export type CategoryInput = Pick<AdminCategory, "name" | "slug" | "is_active"> &
+  Partial<Pick<AdminCategory, "parent_id" | "description" | "image_path" | "sort_order" | "seo_title" | "seo_description">>;
+export async function saveCategory(input: CategoryInput, id?: string) {
   if (await isDemoCatalog()) {
     const state = useDemoStore.getState();
     if (state.categories.some(c => c.slug === input.slug && c.id !== id)) throw new Error("That category slug already exists.");
     const existing = state.categories.find(c => c.id === id);
     const category = {
       ...input, id: id ?? crypto.randomUUID(),
-      parent_id: existing?.parent_id ?? null, description: existing?.description ?? "",
-      image_path: existing?.image_path ?? null, sort_order: existing?.sort_order ?? 0,
-      seo_title: existing?.seo_title ?? null, seo_description: existing?.seo_description ?? null,
+      parent_id: input.parent_id ?? existing?.parent_id ?? null,
+      description: input.description ?? existing?.description ?? "",
+      image_path: input.image_path ?? existing?.image_path ?? null,
+      sort_order: input.sort_order ?? existing?.sort_order ?? 0,
+      seo_title: input.seo_title ?? existing?.seo_title ?? null,
+      seo_description: input.seo_description ?? existing?.seo_description ?? null,
       created_at: existing?.created_at ?? new Date().toISOString(),
     };
     state.change(s => ({categories: [...s.categories.filter(c => c.id !== category.id), category]}));
@@ -207,6 +215,13 @@ export async function updateOrderTracking(id: string, carrier: string, number: s
     p_order_id:id, p_carrier:carrier.trim(), p_number:number.trim(), p_url:url.trim()||null,
   });
   if (error) throw new Error(error.message);
+}
+export async function adminOrderHistory(orderId: string, signal: AbortSignal): Promise<Tables<"order_status_history">[]> {
+  if (await isDemoCatalog()) return [];
+  const { data, error } = await db().from("order_status_history")
+    .select("*").eq("order_id", orderId).order("created_at", { ascending: false }).abortSignal(signal);
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 export async function updateOrderNotes(id: string, notes: string) {
   if (await isDemoCatalog()) {

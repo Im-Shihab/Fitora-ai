@@ -54,35 +54,85 @@ export function ProductsAdminPage() {
 }
 const slugSchema = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.");
 const productSchema = z.object({
-  name:z.string().trim().min(1,"Enter a product name."), slug:slugSchema, description:z.string(),
-  model_path:z.string().trim().refine(value => !value || /\.glb$/i.test(value), "Enter a GLB storage path or leave it empty."),
-  category_id:z.string().min(1,"Choose a category."), is_active:z.boolean(),
+  name: z.string().trim().min(1, "Enter a product name."),
+  slug: slugSchema,
+  description: z.string(),
+  model_path: z.string().trim().refine(value => !value || /\.glb$/i.test(value), "Enter a GLB storage path or leave it empty."),
+  category_id: z.string().min(1, "Choose a category."),
+  status: z.enum(["draft", "published", "archived"]),
+  is_featured: z.boolean(),
+  compare_at_price_bdt: z.string().trim(),
+  seo_title: z.string().trim().max(160),
+  seo_description: z.string().trim().max(320),
 });
 type ProductForm = z.infer<typeof productSchema>;
 function ProductFormPanel({ product, categories }: { product?: AdminProduct; categories: AdminCategory[] }) {
   const navigate = useNavigate();
   const refresh = useAdminRefresh();
-  const form = useForm<ProductForm>({resolver:zodResolver(productSchema), defaultValues: product ? {
-    name:product.name, slug:product.slug, description:product.description, category_id:product.category_id, is_active:product.is_active,
-    model_path:product.model_path ?? "",
-  } : {name:"",slug:"",description:"",category_id:"",is_active:false,model_path:""}});
-  const save = useMutation({mutationFn:(value:ProductForm) => saveProduct({...value, model_path:value.model_path || null},product?.id), onSuccess:(id) => {
-    refresh(); if (!product) navigate(`/fitora/admin/products/${id}/edit`, {replace:true});
-  }});
+  const form = useForm<ProductForm>({
+    resolver: zodResolver(productSchema),
+    defaultValues: product ? {
+      name: product.name, slug: product.slug, description: product.description, category_id: product.category_id,
+      model_path: product.model_path ?? "",
+      status: (product.status === "draft" || product.status === "archived" ? product.status : product.is_active ? "published" : "archived"),
+      is_featured: product.is_featured ?? false,
+      compare_at_price_bdt: product.compare_at_price_bdt !== null && product.compare_at_price_bdt !== undefined ? String(product.compare_at_price_bdt) : "",
+      seo_title: product.seo_title ?? "",
+      seo_description: product.seo_description ?? "",
+    } : {
+      name: "", slug: "", description: "", category_id: "", model_path: "",
+      status: "draft", is_featured: false, compare_at_price_bdt: "", seo_title: "", seo_description: "",
+    },
+  });
+  const save = useMutation({
+    mutationFn: (value: ProductForm) => {
+      const compareAt = value.compare_at_price_bdt ? Number(value.compare_at_price_bdt) : null;
+      if (compareAt !== null && (!Number.isFinite(compareAt) || compareAt < 0)) {
+        throw new Error("Compare-at price must be a nonnegative number.");
+      }
+      return saveProduct({
+        name: value.name,
+        slug: value.slug,
+        description: value.description,
+        category_id: value.category_id,
+        model_path: value.model_path || null,
+        status: value.status,
+        is_active: value.status === "published",
+        is_featured: value.is_featured,
+        compare_at_price_bdt: compareAt,
+        seo_title: value.seo_title || null,
+        seo_description: value.seo_description || null,
+      }, product?.id);
+    },
+    onSuccess: (id) => {
+      refresh(); if (!product) navigate(`/fitora/admin/products/${id}/edit`, { replace: true });
+    },
+  });
   return <form className="admin-form admin-panel" onSubmit={form.handleSubmit(value => save.mutate(value))}>
     <h2>Product details</h2>
-    <label>Name<Input {...form.register("name")} onBlur={() => {
-      if (!form.getValues("slug")) form.setValue("slug",slugify(form.getValues("name")));
-    }} /></label>
-    <label>Slug<Input {...form.register("slug")} /></label>
-    <label>Category<select {...form.register("category_id")}><option value="">Choose a category</option>
-      {categories.filter(c => c.is_active || c.id === product?.category_id).map(c => <option key={c.id} value={c.id}>{c.name}{!c.is_active ? " (archived)" : ""}</option>)}
-    </select></label>
-    <label>Description<textarea rows={4} {...form.register("description")} /></label>
+    <div className="admin-field-grid">
+      <label>Name<Input {...form.register("name")} onBlur={() => {
+        if (!form.getValues("slug")) form.setValue("slug", slugify(form.getValues("name")));
+      }} /></label>
+      <label>Slug<Input {...form.register("slug")} /></label>
+      <label>Category<select {...form.register("category_id")}><option value="">Choose a category</option>
+        {categories.filter(c => c.is_active || c.id === product?.category_id).map(c => <option key={c.id} value={c.id}>{c.name}{!c.is_active ? " (archived)" : ""}</option>)}
+      </select></label>
+      <label>Status<select {...form.register("status")}>
+        <option value="draft">Draft (hidden)</option>
+        <option value="published">Published (live in storefront)</option>
+        <option value="archived">Archived (hidden)</option>
+      </select></label>
+      <label>Compare-at price (optional BDT)<Input type="number" min="0" step="0.01" placeholder="e.g. 3200" {...form.register("compare_at_price_bdt")} /></label>
       <label>GLB storage path (optional)<Input placeholder="models/style.glb" {...form.register("model_path")} /></label>
-      <p className="admin-note">Use an existing GLB object in the product-images bucket.</p>
-    <label className="admin-checkbox"><input type="checkbox" {...form.register("is_active")} /> Active in storefront</label>
-    {Object.values(form.formState.errors).map((e,i) => <p key={i} className="admin-error" role="alert">{e.message}</p>)}
+    </div>
+    <label>Description<textarea rows={4} {...form.register("description")} /></label>
+    <label className="admin-checkbox"><input type="checkbox" {...form.register("is_featured")} /> Featured product</label>
+    <div className="admin-field-grid">
+      <label>SEO title (optional)<Input maxLength={160} {...form.register("seo_title")} /></label>
+      <label>SEO description (optional)<Input maxLength={320} {...form.register("seo_description")} /></label>
+    </div>
+    {Object.values(form.formState.errors).map((e, i) => <p key={i} className="admin-error" role="alert">{e.message}</p>)}
     {save.error && <p className="admin-error" role="alert">{save.error.message}</p>}
     {save.isSuccess && <p className="admin-note" role="status">Product saved.</p>}
     <Button type="submit" disabled={save.isPending}>Save product</Button>

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { adminCollections, deleteCollection, saveCollection } from "@/features/cms/cms-data";
 import { adminProducts, slugify } from "./admin-data";
 import { AdminEmpty, AdminHeading, AdminState, useAdminRefresh } from "./admin-ui";
+import { MediaPickerButton } from "./media-picker";
 
 const collectionTypes = ["custom", "women", "men", "seasonal", "featured", "new_arrivals", "best_sellers"] as const;
 
@@ -63,7 +64,10 @@ export function CollectionsAdminPage() {
           <label>Type<select value={type} onChange={e => setType(e.target.value)}>{collectionTypes.map(t => <option key={t} value={t}>{t.replace("_", " ")}</option>)}</select></label>
           <label>Sort order<Input type="number" value={sortOrder} onChange={e => setSortOrder(Number(e.target.value))} /></label>
         </div>
-        <label>Image path / URL (optional)<Input value={imagePath} onChange={e => setImagePath(e.target.value)} /></label>
+        <div className="admin-actions">
+          <label className="flex-1">Image path / URL (optional)<Input value={imagePath} onChange={e => setImagePath(e.target.value)} /></label>
+          <MediaPickerButton onSelect={setImagePath} />
+        </div>
         <label>Description<textarea rows={2} value={description} onChange={e => setDescription(e.target.value)} /></label>
         <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e => setIsActive(e.target.checked)} /> Visible on storefront</label>
         <div>
