@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { createUserWithEmailAndPassword, getIdTokenResult, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, getIdTokenResult, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { firebaseAuth } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "./auth-context";
 import { syncFitoraClaims } from "./sync-claims";
 import "./auth-pages.css";
@@ -44,6 +45,21 @@ function AuthForm({ mode, staffOnly = false }: { mode: Mode; staffOnly?: boolean
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+
+  async function prepareAccount(user: User) {
+    try {
+      await syncFitoraClaims(user);
+      return true;
+    } catch {
+      if (supabase && firebaseAuth) {
+        await signOut(firebaseAuth).catch(() => undefined);
+        setError("Your account could not connect to Fitora services. Please try signing in again shortly.");
+        return false;
+      }
+      setStatus("Signed in. Fitora backend permissions will sync when the auth service is available.");
+      return true;
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,8 +104,7 @@ function AuthForm({ mode, staffOnly = false }: { mode: Mode; staffOnly?: boolean
           setError("Verify your email before signing in. We sent another verification link if possible.");
           return;
         }
-        try { await syncFitoraClaims(credential.user); }
-        catch { setStatus("Signed in. Account permissions will finish syncing when the auth service is available."); }
+        if (!await prepareAccount(credential.user)) return;
         if (staffOnly) {
           const token = await getIdTokenResult(credential.user);
           if (token.claims.staff !== true && token.claims.admin !== true) {
@@ -122,8 +137,7 @@ function AuthForm({ mode, staffOnly = false }: { mode: Mode; staffOnly?: boolean
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       const credential = await signInWithPopup(firebaseAuth, provider);
-      try { await syncFitoraClaims(credential.user); }
-      catch { setStatus("Signed in. Account permissions will finish syncing when the auth service is available."); }
+      if (!await prepareAccount(credential.user)) return;
       const token = await getIdTokenResult(credential.user);
       const staff = token.claims.staff === true || token.claims.admin === true;
       if (staffOnly && !staff) {

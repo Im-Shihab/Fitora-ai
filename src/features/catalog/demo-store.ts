@@ -51,7 +51,8 @@ export const useDemoStore = create<DemoState>()(persist((set, get) => ({
     }
     const order: DemoOrder = { id, user_id: "local-demo", status: "pending", shipping_address: address,
       subtotal_bdt: subtotal / 100, shipping_bdt: shipping, total_bdt: (subtotal + Math.round(shipping * 100)) / 100,
-      payment_method: "cash_on_delivery", payment_status: "pending", created_at: now, order_items: items };
+      payment_method: "cash_on_delivery", payment_status: "pending", client_request_id: null,
+      created_at: now, order_items: items };
     set({products, orders: [order, ...state.orders]});
     return id;
   },

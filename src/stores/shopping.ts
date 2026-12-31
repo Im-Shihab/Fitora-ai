@@ -11,7 +11,7 @@ export type SavedProduct = { productId: string; slug: string; name: string; pric
 export type CartLine = SavedProduct & {
   variantId: string; size: string; color: string; unitPrice: number; stock: number; quantity: number;
 };
-export type CartAvailability = { id: string; stock: number; price_bdt: number };
+export type CartAvailability = { id: string; stock: number; price_bdt: number; stock_confirmed?: boolean };
 type ShoppingState = {
   wishlist: SavedProduct[];
   cart: CartLine[];
@@ -47,7 +47,7 @@ export const useShopping = create<ShoppingState>()(persist((set, get) => ({
     const cart = state.cart.map(item => {
       if (!checked.has(item.variantId)) return item;
       const variant = byId.get(item.variantId);
-      const stock = variant?.stock ?? 0;
+      const stock = variant?.stock_confirmed === false ? 0 : variant?.stock ?? 0;
       const unitPrice = variant?.price_bdt ?? item.unitPrice;
       const quantity = Math.max(1, Math.min(item.quantity, stock));
       return stock === item.stock && unitPrice === item.unitPrice && quantity === item.quantity

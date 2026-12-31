@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  "supabase/migrations/20261231150000_harden_fitora_rls_and_message_order_context.sql",
+  "supabase/migrations/20261231160842_harden_fitora_rls_and_message_order_context.sql",
   "utf8",
 );
 

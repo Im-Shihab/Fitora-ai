@@ -1,13 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
 import { unreadCount, useMessagePreview } from "@/stores/message-preview";
 import { isDemoCatalog } from "@/features/catalog/catalog-source";
 import { supabase } from "@/lib/supabase";
 import { AdminHeading } from "@/features/admin/admin-ui";
 import { MessageThread } from "./message-thread";
-import { customerMessages, staffMessages } from "./message-data";
+import { customerMessages, staffMessages, subscribeMessages } from "./message-data";
 import "./messages.css";
 
 export function CustomerMessagesPage() {
@@ -33,6 +33,10 @@ export function StaffInboxPage() {
   const mode=useQuery({queryKey:["catalog","demo-mode"],queryFn:isDemoCatalog,staleTime:Infinity});
   const live=useQuery({queryKey:["messages","staff-inbox"],queryFn:({signal})=>staffMessages(signal),enabled:mode.isSuccess&&!mode.data&&!!supabase});
   const [selected,setSelected]=useState("");
+  const queryClient=useQueryClient();
+  useEffect(() => subscribeMessages(undefined, () => {
+    void queryClient.invalidateQueries({queryKey:["messages","staff-inbox"]});
+  }),[queryClient]);
   const threads=useMemo(()=>{
     const map=new Map<string,{last:(typeof live.data extends (infer T)[]|undefined?T:never);unread:number}>();
     for(const message of live.data??[]) {

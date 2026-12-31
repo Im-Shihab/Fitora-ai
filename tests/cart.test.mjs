@@ -38,6 +38,12 @@ test("availability refresh adjusts quantity and price and marks missing variants
   actions.updateAvailability(["v1"], []);
   assert.equal(useShopping.getState().cart[0].stock, 0);
 });
+test("unconfirmed inventory is treated as unavailable in the cart", () => {
+  const actions = useShopping.getState();
+  actions.addCart({...line, quantity: 2});
+  actions.updateAvailability(["v1"], [{id:"v1",stock:8,price_bdt:99.95,stock_confirmed:false}]);
+  assert.equal(useShopping.getState().cart[0].stock, 0);
+});
 test("subtotal uses minor units and cart persists locally", () => {
   useShopping.getState().addCart({...line, quantity: 3});
   assert.equal(cartSubtotal(useShopping.getState().cart), 299.85);

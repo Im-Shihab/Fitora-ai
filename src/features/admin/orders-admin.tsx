@@ -38,7 +38,7 @@ function OrderEditor({order}:{order:AdminOrderDetail}) {
         <label>Status<select value={status} onChange={e => setStatus(e.target.value)}>
           {[order.status, ...nextOrderStatuses(order.status)].map(s => <option key={s} value={s}>{s}</option>)}
         </select></label>
-        {status === "cancelled" && <p className="admin-note">Cancellation does not automatically restore stock in the current order draft.</p>}
+        {status === "cancelled" && <p className="admin-note">Canceling restores reserved stock in the same database transaction.</p>}
         <Button type="submit" disabled={save.isPending || status === order.status}>Update status</Button>
         {save.error && <p className="admin-error" role="alert">{save.error.message}</p>}
         {save.isSuccess && <p className="admin-note" role="status">Status updated.</p>}

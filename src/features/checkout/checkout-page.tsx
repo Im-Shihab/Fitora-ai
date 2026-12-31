@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -35,6 +35,9 @@ export function CheckoutPage() {
   const availability = useCartAvailability();
   const [review, setReview] = useState<CheckoutForm | null>(null);
   const [orderError, setOrderError] = useState("");
+  const [placingOrder, setPlacingOrder] = useState(false);
+  const placingRef = useRef(false);
+  const requestId = useRef(crypto.randomUUID());
   const mode = useQuery({ queryKey: ["catalog", "demo-mode"], queryFn: isDemoCatalog, staleTime: Infinity });
   const demo = mode.data === true;
   const rates = useQuery({
@@ -51,12 +54,15 @@ export function CheckoutPage() {
   const zone = zones.find(z => z.code === (review?.zone ?? selectedZone));
   const blocked = availability.failed || cart.some(item => item.stock < item.quantity || item.stock < 1);
   async function placeOrder() {
-    if (!review || !zone || review.payment !== "cash_on_delivery" || blocked) return;
+    if (placingRef.current || !review || !zone || review.payment !== "cash_on_delivery" || blocked) return;
+    placingRef.current = true;
+    setPlacingOrder(true);
+    setOrderError("");
     try {
       const id = demo ? useDemoStore.getState().placeOrder(cart, {
         recipient_name: review.recipient, phone: review.phone, address_line: review.address,
         city: review.city, district: review.district, delivery_zone: review.zone,
-      }, zone.fee_bdt) : await placeCodOrder({...review, cart});
+      }, zone.fee_bdt) : await placeCodOrder({...review, cart}, requestId.current);
       useShopping.setState({cart: []});
       void queryClient.invalidateQueries({queryKey: ["catalog"]});
       void queryClient.invalidateQueries({queryKey: ["admin"]});
@@ -64,6 +70,9 @@ export function CheckoutPage() {
       navigate("/fitora/orders/" + encodeURIComponent(id) + "/confirmation");
     } catch (error) {
       setOrderError(error instanceof Error ? error.message : "Couldn’t create the demo order.");
+    } finally {
+      placingRef.current = false;
+      setPlacingOrder(false);
     }
   }
   function error(message?: string) { return message ? <span className="checkout-error" role="alert">{message}</span> : null; }
@@ -84,7 +93,7 @@ export function CheckoutPage() {
           <h2>Payment</h2><p>{review.payment === "cash_on_delivery" ? "Cash on delivery" : "Online payment · unavailable"}</p>
           {review.payment === "cash_on_delivery" && (demo || (supabase && rates.data?.length)) ?
             <><p className="checkout-notice">{demo ? "Local demo only. Use sample details. No real payment or shipment will occur." : "Order totals, stock, and delivery are rechecked securely when you place the order."}</p>
-              <Button onClick={placeOrder} disabled={blocked}>{demo ? "Place demo order" : "Place order"}</Button></> :
+              <Button onClick={placeOrder} disabled={blocked || placingOrder}>{placingOrder ? "Placing order…" : demo ? "Place demo order" : "Place order"}</Button></> :
             <div className="checkout-notice" role="status">
               {review.payment === "online" ? "Online payment is not connected." : "Order submission is not connected."} No order has been placed.
             </div>}

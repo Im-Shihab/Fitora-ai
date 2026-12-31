@@ -294,6 +294,7 @@ export type Database = {
           shipping_bdt: number;
           payment_method: string;
           payment_status: string;
+          client_request_id: string | null;
           total_bdt: number;
           created_at: string;
         };
@@ -306,6 +307,7 @@ export type Database = {
           shipping_bdt?: number;
           payment_method?: string;
           payment_status?: string;
+          client_request_id?: string | null;
           total_bdt?: never;
           created_at?: string;
         };
@@ -318,6 +320,7 @@ export type Database = {
           shipping_bdt?: number;
           payment_method?: string;
           payment_status?: string;
+          client_request_id?: string | null;
           total_bdt?: never;
           created_at?: string;
         };
@@ -474,6 +477,14 @@ export type Database = {
       fitora_mark_messages_read: {
         Args: { p_customer_id: string };
         Returns: number;
+      };
+      fitora_update_order_status: {
+        Args: { p_order_id: string; p_expected_status: string; p_next_status: string };
+        Returns: string;
+      };
+      fitora_create_cod_order_once: {
+        Args: { p_request_id: string; p_shipping_address: Json; p_delivery_zone: string; p_items: Json };
+        Returns: string;
       };
     };
     Enums: { [_ in never]: never };

@@ -160,7 +160,9 @@ export async function updateOrderStatus(id: string, status: string, previousStat
     state.change(s => ({orders: s.orders.map(o => o.id === id ? {...o, status} : o)}));
     return;
   }
-  const { error } = await db().from("orders").update({status}).eq("id", id).eq("status", previousStatus).select("id").single();
+  const { error } = await db().rpc("fitora_update_order_status", {
+    p_order_id: id, p_expected_status: previousStatus, p_next_status: status,
+  });
   if (error) throw new Error(error.message);
 }
 export async function lowStock(signal: AbortSignal) {

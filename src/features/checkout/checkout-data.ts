@@ -17,12 +17,13 @@ export async function fetchDeliveryZones(signal: AbortSignal): Promise<DeliveryZ
 export async function placeCodOrder(input: {
   recipient: string; phone: string; address: string; city: string; district: string;
   zone: string; cart: CartLine[];
-}): Promise<string> {
+}, requestId: string): Promise<string> {
   if (!supabase) throw new Error("Checkout service is unavailable.");
   if (!input.cart.length || input.cart.length > 50) throw new Error("Your cart is empty or too large.");
   const { error: profileError } = await supabase.rpc("fitora_ensure_profile");
   if (profileError) throw new Error("Your account could not be prepared for checkout. Please sign in again.");
-  const { data, error } = await supabase.rpc("fitora_create_cod_order", {
+  const { data, error } = await supabase.rpc("fitora_create_cod_order_once", {
+    p_request_id: requestId,
     p_shipping_address: {
       recipient_name: input.recipient.trim(), phone: input.phone.trim(),
       address_line: input.address.trim(), city: input.city.trim(), district: input.district.trim() || null,

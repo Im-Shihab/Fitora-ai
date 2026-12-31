@@ -92,7 +92,7 @@ function Related({ product }: { product: ProductDetail }) {
 
 function ProductContent({ product }: { product: ProductDetail }) {
   const variants = product.product_variants;
-  const initial = variants.find(v => v.stock > 0) ?? variants[0];
+  const initial = variants.find(v => v.stock_confirmed && v.stock > 0) ?? variants[0];
   const [variantId, setVariantId] = useState(initial?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const variant = variants.find(v => v.id === variantId);
@@ -110,8 +110,8 @@ function ProductContent({ product }: { product: ProductDetail }) {
   };
   function chooseColor(color: string) {
     const options = variants.filter(v => v.color === color);
-    const next = options.find(v => v.size === variant?.size && v.stock > 0) ??
-      options.find(v => v.stock > 0) ?? options[0];
+    const next = options.find(v => v.size === variant?.size && v.stock_confirmed && v.stock > 0) ??
+      options.find(v => v.stock_confirmed && v.stock > 0) ?? options[0];
     if (next) { setVariantId(next.id); setQuantity(1); }
   }
   function add() {
@@ -153,7 +153,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
           <div className="quantity-control" aria-label="Quantity">
             <button aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity(q => q-1)}><Minus size={16} /></button>
             <span aria-live="polite">{quantity}</span>
-            <button aria-label="Increase quantity" disabled={!variant || quantity >= variant.stock} onClick={() => setQuantity(q => q+1)}><Plus size={16} /></button>
+            <button aria-label="Increase quantity" disabled={!variant || !variant.stock_confirmed || quantity >= variant.stock} onClick={() => setQuantity(q => q+1)}><Plus size={16} /></button>
           </div>
           <Button className="add-cart-button" disabled={!variant || !variant.stock_confirmed || variant.stock < 1} onClick={add}><ShoppingBag size={18} /> Add to bag</Button>
           <Button variant="outline" className="wishlist-button" aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}
