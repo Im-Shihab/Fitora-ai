@@ -133,7 +133,12 @@ export async function uploadProductImage(productId: string, file: File, sortOrde
   const { error: uploadError } = await db().storage.from(productImageBucket).upload(path, file, {contentType:file.type});
   if (uploadError) throw new Error(uploadError.message);
   const { error } = await db().from("product_images").insert({product_id:productId, storage_path:path, sort_order:sortOrder, alt_text:file.name});
-  if (error) throw new Error("Image uploaded, but its product record could not be saved. " + error.message);
+  if (error) {
+    const { error: cleanupError } = await db().storage.from(productImageBucket).remove([path]);
+    throw new Error(cleanupError
+      ? `Image record could not be saved (${error.message}); uploaded file cleanup also failed (${cleanupError.message}).`
+      : `Image uploaded, but its product record could not be saved. ${error.message}`);
+  }
 }
 export async function adminOrders(signal: AbortSignal) {
   if (await isDemoCatalog()) return useDemoStore.getState().orders;
