@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Boxes, Download, PackageX, Warehouse } from "lucide-react";
+import { AlertTriangle, Boxes, CheckSquare, Download, PackageX, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isDemoCatalog } from "@/features/catalog/catalog-source";
 import { adminInventoryMovements, exportCsv, logStaffAction } from "@/features/cms/cms-data";
-import { adminProducts, saveVariantStock } from "./admin-data";
+import { adminProducts, saveBulkVariantStock, saveVariantStock } from "./admin-data";
 import {
-  AdminBadge, AdminEmpty, AdminHeading, AdminKpiCard, AdminSearchInput,
-  AdminState, AdminStatusTabs, useAdminRefresh,
+  AdminBadge, AdminConfirmDialog, AdminEmpty, AdminHeading, AdminKpiCard,
+  AdminSearchInput, AdminState, AdminStatusTabs, useAdminRefresh,
 } from "./admin-ui";
 
 type FilterMode = "all" | "unconfirmed" | "low" | "out";
@@ -17,6 +17,9 @@ type FilterMode = "all" | "unconfirmed" | "low" | "out";
 export function InventoryAdminPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkQty, setBulkQty] = useState("");
+  const [bulkSuccess, setBulkSuccess] = useState("");
   const [editing, setEditing] = useState<{ productId: string; variantId: string; sku: string; stock: string } | null>(null);
   const refresh = useAdminRefresh();
   const mode = useQuery({ queryKey: ["catalog", "demo-mode"], queryFn: isDemoCatalog, staleTime: Infinity });
@@ -51,6 +54,42 @@ export function InventoryAdminPage() {
     });
   }, [allEntries, search, filter]);
 
+  const visibleIds = useMemo(() => rows.map(r => r.variant.id), [rows]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
+
+  function toggleOne(id: string) {
+    setBulkSuccess("");
+    setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  }
+  function toggleAllVisible() {
+    setBulkSuccess("");
+    setSelectedIds(prev =>
+      allVisibleSelected ? prev.filter(id => !visibleIds.includes(id)) : [...new Set([...prev, ...visibleIds])]
+    );
+  }
+  function selectAllUnconfirmed() {
+    setBulkSuccess("");
+    setSelectedIds(allEntries.filter(({ variant }) => !variant.stock_confirmed).map(({ variant }) => variant.id));
+  }
+
+  const parsedBulkQty = bulkQty.trim() === "" ? NaN : Number(bulkQty);
+  const validBulkQty = Number.isInteger(parsedBulkQty) && parsedBulkQty >= 0;
+
+  const bulkUpdate = useMutation({
+    mutationFn: async () => {
+      if (!validBulkQty) throw new Error("Enter a nonnegative whole number for stock.");
+      const updated = await saveBulkVariantStock(selectedIds, parsedBulkQty);
+      void logStaffAction("bulk_stock_adjusted", "product_variant", `${updated}_skus`, { count: updated, stock: parsedBulkQty });
+      return updated;
+    },
+    onSuccess: (updated) => {
+      setBulkSuccess(`Confirmed stock = ${parsedBulkQty} for ${updated} SKU${updated === 1 ? "" : "s"}.`);
+      setSelectedIds([]);
+      setBulkQty("");
+      refresh();
+    },
+  });
+
   const updateStock = useMutation({
     mutationFn: async () => {
       if (!editing) return;
@@ -74,8 +113,17 @@ export function InventoryAdminPage() {
     <div className="admin-page">
       <AdminHeading
         title="Inventory"
-        description="Track variant SKUs, confirm real stock counts, review low/out-of-stock alerts, and audit stock movements."
-        action={<Button variant="outline" onClick={downloadCsv} disabled={!rows.length}><Download size={15} /> Export CSV</Button>}
+        description="Track variant SKUs, bulk-confirm stock counts in one click, review low/out-of-stock alerts, and audit stock movements."
+        action={
+          <div className="admin-actions">
+            {counts.unconfirmed > 0 && (
+              <Button variant="outline" onClick={selectAllUnconfirmed}>
+                <CheckSquare size={15} /> Select unconfirmed ({counts.unconfirmed})
+              </Button>
+            )}
+            <Button variant="outline" onClick={downloadCsv} disabled={!rows.length}><Download size={15} /> Export CSV</Button>
+          </div>
+        }
       />
 
       <div className="adm-kpi-grid-4">
@@ -101,6 +149,35 @@ export function InventoryAdminPage() {
         ]}
       />
 
+      {bulkSuccess && <p className="admin-note" role="status" style={{ color: "var(--adm-good)", marginBottom: 10 }}>{bulkSuccess}</p>}
+
+      {selectedIds.length > 0 && (
+        <div className="admin-bulk-bar" role="region" aria-label="Bulk stock update">
+          <strong>{selectedIds.length} SKU{selectedIds.length === 1 ? "" : "s"} selected</strong>
+          <Input
+            type="number"
+            min="0"
+            step="1"
+            value={bulkQty}
+            onChange={e => setBulkQty(e.target.value)}
+            placeholder="Stock qty (e.g. 10)"
+            aria-label="Bulk confirmed stock quantity"
+            style={{ width: 150, height: 34, background: "var(--adm-surface)" }}
+          />
+          <AdminConfirmDialog
+            title={`Update ${selectedIds.length} SKU${selectedIds.length === 1 ? "" : "s"}?`}
+            description={`Set confirmed stock to ${validBulkQty ? parsedBulkQty : "—"} pcs for all ${selectedIds.length} selected product variants and mark them ready for Cash on Delivery ordering.`}
+            confirmLabel={bulkUpdate.isPending ? "Updating…" : `Confirm ${validBulkQty ? parsedBulkQty : ""} pcs`}
+            destructive={false}
+            disabled={!validBulkQty || bulkUpdate.isPending}
+            onConfirm={() => bulkUpdate.mutate()}
+            trigger={<Button type="button" size="sm" disabled={!validBulkQty || bulkUpdate.isPending}>Apply stock to selected</Button>}
+          />
+          <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds([])}>Clear</Button>
+          {bulkUpdate.error && <span className="admin-error" role="alert">{bulkUpdate.error.message}</span>}
+        </div>
+      )}
+
       {editing && (
         <form className="admin-panel admin-form" onSubmit={e => { e.preventDefault(); updateStock.mutate(); }}>
           <h3>Adjust stock · <code>{editing.sku}</code></h3>
@@ -119,10 +196,25 @@ export function InventoryAdminPage() {
           <>
             <div className="admin-table-wrap adm-desktop-orders">
               <table className="admin-table">
-                <thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Stock</th><th>Status</th><th></th></tr></thead>
+                <thead>
+                  <tr>
+                    <th style={{ width: 36 }}>
+                      <input type="checkbox" aria-label="Select all visible SKUs" checked={allVisibleSelected} onChange={toggleAllVisible} />
+                    </th>
+                    <th>Product</th><th>SKU</th><th>Variant</th><th>Stock</th><th>Status</th><th></th>
+                  </tr>
+                </thead>
                 <tbody>
                   {rows.map(({ product, variant }) => (
                     <tr key={variant.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${variant.sku}`}
+                          checked={selectedIds.includes(variant.id)}
+                          onChange={() => toggleOne(variant.id)}
+                        />
+                      </td>
                       <td><Link to={`/fitora/admin/products/${product.id}/edit`}>{product.name}</Link></td>
                       <td><code>{variant.sku}</code></td>
                       <td>{variant.size} / {variant.color}</td>
@@ -141,16 +233,18 @@ export function InventoryAdminPage() {
             <div className="adm-mobile-orders">
               {rows.map(({ product, variant }) => (
                 <div key={variant.id} className="adm-order-card">
-                  <div className="adm-order-card-row"><span>Product</span><strong>{product.name}</strong></div>
-                  <div className="adm-order-card-row"><span>SKU</span><code>{variant.sku}</code></div>
-                  <div className="adm-order-card-row"><span>Variant</span><span>{variant.size} / {variant.color}</span></div>
-                  <div className="adm-order-card-row"><span>Stock</span><strong className="tabular">{variant.stock}</strong></div>
                   <div className="adm-order-card-row">
-                    <span>Status</span>
+                    <label className="admin-checkbox" style={{ fontWeight: 600 }}>
+                      <input type="checkbox" checked={selectedIds.includes(variant.id)} onChange={() => toggleOne(variant.id)} />
+                      <span>{product.name}</span>
+                    </label>
                     <AdminBadge tone={!variant.stock_confirmed ? "warn" : variant.stock === 0 ? "danger" : variant.stock <= 5 ? "warn" : "good"}>
                       {!variant.stock_confirmed ? "Unconfirmed" : variant.stock === 0 ? "Out of stock" : variant.stock <= 5 ? "Low stock" : "In stock"}
                     </AdminBadge>
                   </div>
+                  <div className="adm-order-card-row"><span>SKU</span><code>{variant.sku}</code></div>
+                  <div className="adm-order-card-row"><span>Variant</span><span>{variant.size} / {variant.color}</span></div>
+                  <div className="adm-order-card-row"><span>Stock</span><strong className="tabular">{variant.stock}</strong></div>
                   <Button size="sm" variant="outline" onClick={() => setEditing({ productId: product.id, variantId: variant.id, sku: variant.sku, stock: String(variant.stock) })}>Adjust stock</Button>
                 </div>
               ))}

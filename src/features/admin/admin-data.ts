@@ -152,6 +152,30 @@ export async function saveVariantStock(productId: string, variantId: string, sto
     .eq("id", variantId).eq("product_id", productId).select("id").single();
   if (error) throw new Error(error.message);
 }
+export async function saveBulkVariantStock(variantIds: string[], stock: number) {
+  if (!variantIds.length) throw new Error("Select at least one SKU.");
+  if (!Number.isInteger(stock) || stock < 0) throw new Error("Stock must be a nonnegative integer.");
+  if (await isDemoCatalog()) {
+    const idSet = new Set(variantIds);
+    useDemoStore.getState().change(s => ({
+      products: s.products.map(p => ({
+        ...p,
+        product_variants: p.product_variants.map(v => idSet.has(v.id) ? { ...v, stock, stock_confirmed: true } : v),
+      })),
+    }));
+    return variantIds.length;
+  }
+  const uniqueIds = [...new Set(variantIds)];
+  for (let i = 0; i < uniqueIds.length; i += 50) {
+    const chunk = uniqueIds.slice(i, i + 50);
+    const { error } = await db()
+      .from("product_variants")
+      .update({ stock, stock_confirmed: true })
+      .in("id", chunk);
+    if (error) throw new Error(error.message);
+  }
+  return uniqueIds.length;
+}
 export async function deleteProductImage(productId: string, imageId: string, storagePath: string) {
   if (await isDemoCatalog()) {
     useDemoStore.getState().change(s => ({products: s.products.map(p => p.id === productId ?
