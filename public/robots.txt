@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /fitora
+Disallow: /fitora/admin
+Disallow: /fitora/account
+Disallow: /fitora/cart
+Disallow: /fitora/wishlist
+Disallow: /fitora/checkout
+Disallow: /fitora/orders/
+Disallow: /fitora/login
+Disallow: /fitora/signup
+Disallow: /fitora/forgot-password
+
+Sitemap: https://fitorawear.vercel.app/sitemap.xml
