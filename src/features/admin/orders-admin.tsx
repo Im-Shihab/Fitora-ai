@@ -5,17 +5,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBdt } from "@/features/catalog/catalog-data";
 import { OrderStatusTimeline } from "@/features/orders/order-pages";
-import { adminOrder, adminOrders, markCodOrderPaid, nextOrderStatuses, orderStatuses, updateOrderStatus, updateOrderTracking, type AdminOrderDetail } from "./admin-data";
+import { adminOrder, adminOrders, markCodOrderPaid, nextOrderStatuses, orderStatuses, updateOrderNotes, updateOrderStatus, updateOrderTracking, type AdminOrderDetail } from "./admin-data";
 import { AdminEmpty, AdminHeading, AdminState, useAdminRefresh } from "./admin-ui";
 
 export function OrdersAdminPage() {
   const orders = useQuery({queryKey:["admin","orders"], queryFn:({signal}) => adminOrders(signal)});
   const [status,setStatus] = useState("");
-  const filtered = orders.data?.filter(o => !status || o.status === status) ?? [];
-  return <div className="admin-page"><AdminHeading title="Orders" description="Review orders and update fulfillment status." />
-    <label className="admin-filter">Status <select value={status} onChange={e => setStatus(e.target.value)}>
-      <option value="">All statuses</option>{orderStatuses.map(s => <option key={s} value={s}>{s}</option>)}
-    </select></label>
+  const [payment,setPayment] = useState("");
+  const [search,setSearch] = useState("");
+  const q = search.trim().toLowerCase();
+  const filtered = orders.data?.filter(o =>
+    (!status || o.status === status) &&
+    (!payment || o.payment_status === payment) &&
+    (!q || o.id.toLowerCase().includes(q))
+  ) ?? [];
+  return <div className="admin-page"><AdminHeading title="Orders" description="Review orders, search by ID, filter by status/payment, and manage fulfillment." />
+    <div className="admin-toolbar">
+      <Input className="admin-search" type="search" placeholder="Search order ID" value={search} onChange={e => setSearch(e.target.value)} />
+      <label className="admin-filter">Status <select value={status} onChange={e => setStatus(e.target.value)}>
+        <option value="">All statuses</option>{orderStatuses.map(s => <option key={s} value={s}>{s}</option>)}
+      </select></label>
+      <label className="admin-filter">Payment <select value={payment} onChange={e => setPayment(e.target.value)}>
+        <option value="">All payments</option><option value="pending">pending</option><option value="paid">paid</option><option value="failed">failed</option>
+      </select></label>
+    </div>
     <AdminState loading={orders.isPending} error={orders.error} retry={() => void orders.refetch()}>
       {!filtered.length ? <AdminEmpty>No matching orders.</AdminEmpty> :
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Order</th><th>Status</th><th>Payment</th><th>Total</th><th>Created</th></tr></thead>
@@ -32,7 +45,9 @@ function OrderEditor({order}:{order:AdminOrderDetail}) {
   const [carrier,setCarrier] = useState(order.tracking_carrier??"");
   const [trackingNumber,setTrackingNumber] = useState(order.tracking_number??"");
   const [trackingUrl,setTrackingUrl] = useState(order.tracking_url??"");
+  const [notes,setNotes] = useState((order as { admin_notes?: string | null }).admin_notes ?? "");
   const tracking = useMutation({mutationFn:() => updateOrderTracking(order.id,carrier,trackingNumber,trackingUrl),onSuccess:refresh});
+  const saveNotes = useMutation({mutationFn:() => updateOrderNotes(order.id, notes), onSuccess:refresh});
   const markPaid = useMutation({mutationFn:() => markCodOrderPaid(order.id),onSuccess:refresh});
   const address = order.shipping_address;
   const addressText = address && typeof address === "object" && !Array.isArray(address)
@@ -71,6 +86,14 @@ function OrderEditor({order}:{order:AdminOrderDetail}) {
       {order.order_items.map(i => <div className="admin-item-row" key={i.id}><span>{i.product_name} · {i.size} / {i.color} × {i.quantity}</span><strong>{formatBdt(i.line_total_bdt)}</strong></div>)}
       <div className="admin-item-row"><span>Delivery</span><strong>{formatBdt(order.shipping_bdt)}</strong></div>
       <div className="admin-item-row"><span>Total</span><strong>{formatBdt(order.total_bdt)}</strong></div>
+    </section>
+    <section className="admin-panel"><h2>Internal order notes</h2>
+      <form className="admin-form" onSubmit={e => { e.preventDefault(); saveNotes.mutate(); }}>
+        <textarea rows={3} maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Add internal fulfillment or customer support notes…" />
+        {saveNotes.error && <p className="admin-error" role="alert">{saveNotes.error.message}</p>}
+        {saveNotes.isSuccess && <p className="admin-note" role="status">Notes saved.</p>}
+        <Button type="submit" disabled={saveNotes.isPending}>{saveNotes.isPending ? "Saving…" : "Save notes"}</Button>
+      </form>
     </section>
   </>;
 }

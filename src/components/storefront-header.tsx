@@ -6,7 +6,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { NavigationDrawer } from "@/components/navigation-drawer";
 import { CartDrawer } from "@/features/cart/cart-drawer";
 
-const links = [
+const defaultLinks = [
   { to: "/fitora", label: "Women" },
   { to: "/fitora/men", label: "Men" },
   { to: "/fitora/shop", label: "Shop" },
@@ -32,13 +32,15 @@ function SearchForm() {
   </form>;
 }
 
-export function StorefrontHeader() {
+export function StorefrontHeader({ cmsLinks }: { cmsLinks?: { to: string; label: string }[] } = {}) {
+  const links = cmsLinks?.length ? cmsLinks : defaultLinks;
+
   return <header className="store-header">
     <div className="store-header-inner">
       <NavigationDrawer title="Fitora menu" trigger={<button className="shell-icon mobile-menu-trigger" aria-label="Open navigation menu"><Menu size={23} /></button>}>
         <nav className="drawer-nav" aria-label="Mobile navigation">
-          {[...links, {to:"/fitora/wishlist",label:"Wishlist"}, {to:"/fitora/cart",label:"Cart"}, {to:"/fitora/account",label:"Account"}].map(link =>
-            <Dialog.Close asChild key={link.to}><NavLink to={link.to} end={link.to === "/fitora"}>{link.label}</NavLink></Dialog.Close>
+          {[...links, { to: "/fitora/wishlist", label: "Wishlist" }, { to: "/fitora/cart", label: "Cart" }, { to: "/fitora/account", label: "Account" }].map(link =>
+            <Dialog.Close asChild key={link.to}><NavLink to={link.to} end={link.to === "/fitora"}>{link.label}</NavLink></Dialog.Close>,
           )}
         </nav>
       </NavigationDrawer>
@@ -56,4 +58,3 @@ export function StorefrontHeader() {
     <div className="mobile-search"><SearchForm /></div>
   </header>;
 }
-

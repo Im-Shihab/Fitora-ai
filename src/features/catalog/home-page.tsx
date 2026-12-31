@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { CatalogConfigurationError, fetchCategories, fetchCatalog, type CatalogProduct } from "./catalog-data";
+import { CatalogConfigurationError, fetchCategories, fetchCatalog, imageUrl, type CatalogProduct } from "./catalog-data";
+import { fetchPublicHomepageSections } from "@/features/cms/cms-data";
 import { CategoryTile, DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "./catalog-components";
 import "./catalog.css";
 
@@ -20,6 +21,10 @@ export function HomePage() {
   const retry = (count: number, error: Error) => !(error instanceof CatalogConfigurationError) && count < 1;
   const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: ({ signal }) => fetchCategories(signal), retry, staleTime: 60_000 });
   const catalog = useQuery({ queryKey: ["catalog", "all"], queryFn: ({ signal }) => fetchCatalog(signal), retry, staleTime: 60_000 });
+  const cmsSections = useQuery({ queryKey: ["cms", "homepage-sections"], queryFn: ({ signal }) => fetchPublicHomepageSections(signal), staleTime: 120_000, retry: 0 });
+  const hero = cmsSections.data?.find(s => s.section_key === "hero" || s.section_type === "hero");
+  const heroImage = hero?.image_path ? (hero.image_path.startsWith("/") ? hero.image_path : (imageUrl(hero.image_path) ?? "/fitora-virtual-fitting-studio.png")) : "/fitora-virtual-fitting-studio.png";
+  const promoSections = (cmsSections.data ?? []).filter(s => s.section_type === "promo" || s.section_type === "editorial");
   // Reuse the single cached catalog response instead of firing 3 separate product queries.
   const arrivals = useMemo(() => pickArrivals(catalog.data ?? [], "Taaga", 8), [catalog.data]);
   const menArrivals = useMemo(() => pickArrivals(catalog.data ?? [], "Taaga Man", 4), [catalog.data]);
@@ -37,16 +42,28 @@ export function HomePage() {
   return <div className="catalog-home">
     <section className="catalog-hero">
       <div className="catalog-hero-copy">
-        <div className="page-kicker">A NEW SEASON, YOUR WAY</div>
-        <h1>Made for<br /><em>your moments.</em></h1>
-        <p>Thoughtful pieces, effortless style. Find the looks that feel like you.</p>
+        <div className="page-kicker">{hero?.subtitle || "A NEW SEASON, YOUR WAY"}</div>
+        <h1>{hero?.title ? hero.title : <>Made for<br /><em>your moments.</em></>}</h1>
+        <p>{hero?.body || "Thoughtful pieces, effortless style. Find the looks that feel like you."}</p>
         <div className="catalog-hero-actions">
-          <Link to="/fitora/shop" className="home-cta">Shop the collection <ArrowRight size={18} /></Link>
+          <Link to={hero?.cta_url || "/fitora/shop"} className="home-cta">{hero?.cta_label || "Shop the collection"} <ArrowRight size={18} /></Link>
           <Link to="/fitora/try-on" className="hero-secondary-link">Virtual Try-On <span className="beta-pill">Coming soon</span></Link>
         </div>
       </div>
-      <div className="catalog-hero-art"><img src="/fitora-virtual-fitting-studio.png" alt="Two models previewing outfits in Fitora’s virtual fashion fitting studio" fetchPriority="high" /></div>
+      <div className="catalog-hero-art"><img src={heroImage} alt="Two models previewing outfits in Fitora’s virtual fashion fitting studio" fetchPriority="high" /></div>
     </section>
+    {promoSections.map(section => (
+      <section key={section.id} className="catalog-section">
+        <div className="catalog-section-heading">
+          <div>
+            {section.subtitle && <div className="page-kicker">{section.subtitle}</div>}
+            <h2>{section.title}</h2>
+            {section.body && <p className="mt-2 max-w-2xl text-muted">{section.body}</p>}
+          </div>
+          {section.cta_label && section.cta_url && <Link to={section.cta_url} className="catalog-text-link">{section.cta_label} <ArrowRight size={16} /></Link>}
+        </div>
+      </section>
+    ))}
     <section className="catalog-section">
       <div className="catalog-section-heading"><div><div className="page-kicker">Find your feeling</div><h2>Explore the collection</h2></div>
         <Link to="/fitora/shop" className="catalog-text-link">View shop <ArrowRight size={16} /></Link>

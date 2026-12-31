@@ -59,10 +59,16 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<str
     if (!state.categories.some(c => c.id === input.category_id)) throw new Error("Category not found.");
     const productId = id ?? crypto.randomUUID();
     const existing = state.products.find(p => p.id === id);
-    const product = { ...input, id: productId,sku:existing?.sku??null,brand:existing?.brand??"Fitora",
-      source_url:existing?.source_url??null,attributes:existing?.attributes??{},specs_verified:existing?.specs_verified??false,
+    const product = {
+      ...input, id: productId, sku: existing?.sku ?? null, brand: existing?.brand ?? "Fitora",
+      source_url: existing?.source_url ?? null, attributes: existing?.attributes ?? {}, specs_verified: existing?.specs_verified ?? false,
+      status: input.is_active ? "published" : "archived", is_featured: existing?.is_featured ?? false,
+      compare_at_price_bdt: existing?.compare_at_price_bdt ?? null, seo_title: existing?.seo_title ?? null,
+      seo_description: existing?.seo_description ?? null,
       created_at: existing?.created_at ?? new Date().toISOString(),
-      product_images: existing?.product_images ?? [], product_variants: existing?.product_variants ?? [] };
+      updated_at: new Date().toISOString(),
+      product_images: existing?.product_images ?? [], product_variants: existing?.product_variants ?? [],
+    };
     state.change(s => ({products: [...s.products.filter(p => p.id !== productId), product]}));
     return productId;
   }
@@ -83,7 +89,14 @@ export async function saveCategory(input: Pick<AdminCategory, "name" | "slug" | 
   if (await isDemoCatalog()) {
     const state = useDemoStore.getState();
     if (state.categories.some(c => c.slug === input.slug && c.id !== id)) throw new Error("That category slug already exists.");
-    const category = {...input, id: id ?? crypto.randomUUID(), created_at: state.categories.find(c => c.id === id)?.created_at ?? new Date().toISOString()};
+    const existing = state.categories.find(c => c.id === id);
+    const category = {
+      ...input, id: id ?? crypto.randomUUID(),
+      parent_id: existing?.parent_id ?? null, description: existing?.description ?? "",
+      image_path: existing?.image_path ?? null, sort_order: existing?.sort_order ?? 0,
+      seo_title: existing?.seo_title ?? null, seo_description: existing?.seo_description ?? null,
+      created_at: existing?.created_at ?? new Date().toISOString(),
+    };
     state.change(s => ({categories: [...s.categories.filter(c => c.id !== category.id), category]}));
     return;
   }
@@ -193,6 +206,23 @@ export async function updateOrderTracking(id: string, carrier: string, number: s
   const { error } = await db().rpc("fitora_update_order_tracking", {
     p_order_id:id, p_carrier:carrier.trim(), p_number:number.trim(), p_url:url.trim()||null,
   });
+  if (error) throw new Error(error.message);
+}
+export async function updateOrderNotes(id: string, notes: string) {
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({ orders: s.orders.map(o => o.id === id ? { ...o, admin_notes: notes } : o) }));
+    return;
+  }
+  const { error } = await db().rpc("fitora_update_order_notes", { p_order_id: id, p_notes: notes });
+  if (error) throw new Error(error.message);
+}
+export async function bulkArchiveProducts(ids: string[], active: boolean) {
+  if (!ids.length) return;
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({ products: s.products.map(p => ids.includes(p.id) ? { ...p, is_active: active } : p) }));
+    return;
+  }
+  const { error } = await db().from("products").update({ is_active: active }).in("id", ids);
   if (error) throw new Error(error.message);
 }
 export async function markCodOrderPaid(id: string) {

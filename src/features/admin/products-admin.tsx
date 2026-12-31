@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { formatBdt, imageUrl } from "@/features/catalog/catalog-data";
 import type { Tables } from "@/lib/database.types";
 import { useStaffRole } from "@/features/auth/use-staff-role";
-import { adminCategories, adminProduct, adminProducts, archiveProduct, deleteProductImage, saveProduct, saveVariant, saveVariantStock, slugify, uploadProductImage, type AdminCategory, type AdminProduct } from "./admin-data";
+import { adminCategories, adminProduct, adminProducts, archiveProduct, bulkArchiveProducts, deleteProductImage, saveProduct, saveVariant, saveVariantStock, slugify, uploadProductImage, type AdminCategory, type AdminProduct } from "./admin-data";
 import { AdminEmpty, AdminHeading, AdminState, useAdminRefresh } from "./admin-ui";
 
 export function ProductsAdminPage() {
@@ -17,21 +17,35 @@ export function ProductsAdminPage() {
   const canManageCatalog = role !== "inventory_manager";
   const products = useQuery({queryKey:["admin","products"], queryFn:({signal}) => adminProducts(signal)});
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const refresh = useAdminRefresh();
   const archive = useMutation({mutationFn:({id,active}:{id:string;active:boolean}) => archiveProduct(id,active), onSuccess:refresh});
+  const bulk = useMutation({
+    mutationFn: ({ ids, active }: { ids: string[]; active: boolean }) => bulkArchiveProducts(ids, active),
+    onSuccess: () => { setSelected([]); refresh(); },
+  });
   const filtered = products.data?.filter(p => (p.name + " " + p.slug).toLowerCase().includes(search.toLowerCase())) ?? [];
+  function toggle(id: string) { setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]); }
   return <div className="admin-page">
     <AdminHeading title="Products" description={canManageCatalog ? "Manage product details, variants and availability." : "Confirm and update stock quantities."}
       action={canManageCatalog ? <Button asChild><Link to="/fitora/admin/products/new">Add product</Link></Button> : undefined} />
     <Input className="admin-search" type="search" placeholder="Search products" aria-label="Search products" value={search} onChange={e => setSearch(e.target.value)} />
+    {canManageCatalog && selected.length > 0 && <div className="admin-bulk-bar">
+      <strong>{selected.length} selected</strong>
+      <Button size="sm" variant="outline" disabled={bulk.isPending} onClick={() => bulk.mutate({ ids: selected, active: true })}>Publish selected</Button>
+      <Button size="sm" variant="outline" disabled={bulk.isPending} onClick={() => bulk.mutate({ ids: selected, active: false })}>Archive selected</Button>
+      <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
+    </div>}
     {archive.error && <AdminState error={archive.error} />}
     <AdminState loading={products.isPending} error={products.error} retry={() => void products.refetch()}>
       {!filtered.length ? <AdminEmpty>No matching products.</AdminEmpty> :
-        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Variants</th><th>Stock</th><th>Inventory confirmation</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{filtered.map(p => <tr key={p.id}><td><Link to={`/fitora/admin/products/${p.id}/edit`}>{p.name}</Link></td>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr>{canManageCatalog && <th></th>}<th>Product</th><th>Category</th><th>Variants</th><th>Stock</th><th>Inventory confirmation</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>{filtered.map(p => <tr key={p.id}>
+            {canManageCatalog && <td><input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.includes(p.id)} onChange={() => toggle(p.id)} /></td>}
+            <td><Link to={`/fitora/admin/products/${p.id}/edit`}>{p.name}</Link></td>
             <td>{p.categories?.name ?? "—"}</td><td>{p.product_variants.length}</td><td>{p.product_variants.reduce((s,v) => s+v.stock,0)}</td>
             <td>{!p.product_variants.length ? "No variants" : p.product_variants.every(v=>v.stock_confirmed) ? "Confirmed" : "Needs confirmation"}</td>
-            <td>{p.is_active ? "Active" : "Archived"}</td><td><div className="admin-actions">
+            <td><span className={`admin-badge ${p.is_active ? "admin-badge-good" : "admin-badge-warn"}`}>{p.is_active ? "Active" : "Archived"}</span></td><td><div className="admin-actions">
               <Button asChild size="sm" variant="outline"><Link to={`/fitora/admin/products/${p.id}/edit`}>{canManageCatalog ? "Edit" : "Manage stock"}</Link></Button>
               {canManageCatalog && <Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => archive.mutate({id:p.id,active:!p.is_active})}>{p.is_active ? "Archive" : "Restore"}</Button>}
             </div></td></tr>)}</tbody></table></div>}

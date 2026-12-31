@@ -10,23 +10,29 @@ export type Database = {
           firebase_uid: string;
           full_name: string | null;
           phone: string | null;
+          account_status: string;
           created_at: string;
+          updated_at: string;
         };
         Insert: {
           id?: string;
           firebase_uid: string;
           full_name?: string | null;
           phone?: string | null;
+          account_status?: string;
           created_at?: string;
+          updated_at?: string;
         };
         Update: {
           id?: string;
           firebase_uid?: string;
           full_name?: string | null;
           phone?: string | null;
+          account_status?: string;
           created_at?: string;
+          updated_at?: string;
         };
-        Relationships: [        ];
+        Relationships: [];
       };
       staff_roles: {
         Row: {
@@ -53,6 +59,12 @@ export type Database = {
           id: string;
           name: string;
           slug: string;
+          parent_id: string | null;
+          description: string;
+          image_path: string | null;
+          sort_order: number;
+          seo_title: string | null;
+          seo_description: string | null;
           is_active: boolean;
           created_at: string;
         };
@@ -60,6 +72,12 @@ export type Database = {
           id?: string;
           name: string;
           slug: string;
+          parent_id?: string | null;
+          description?: string;
+          image_path?: string | null;
+          sort_order?: number;
+          seo_title?: string | null;
+          seo_description?: string | null;
           is_active?: boolean;
           created_at?: string;
         };
@@ -67,10 +85,16 @@ export type Database = {
           id?: string;
           name?: string;
           slug?: string;
+          parent_id?: string | null;
+          description?: string;
+          image_path?: string | null;
+          sort_order?: number;
+          seo_title?: string | null;
+          seo_description?: string | null;
           is_active?: boolean;
           created_at?: string;
         };
-        Relationships: [        ];
+        Relationships: [];
       };
       products: {
         Row: {
@@ -85,8 +109,14 @@ export type Database = {
           name: string;
           slug: string;
           description: string;
+          status: string;
+          is_featured: boolean;
+          compare_at_price_bdt: number | null;
+          seo_title: string | null;
+          seo_description: string | null;
           is_active: boolean;
           created_at: string;
+          updated_at: string;
         };
         Insert: {
           id?: string;
@@ -100,8 +130,14 @@ export type Database = {
           name: string;
           slug: string;
           description?: string;
+          status?: string;
+          is_featured?: boolean;
+          compare_at_price_bdt?: number | null;
+          seo_title?: string | null;
+          seo_description?: string | null;
           is_active?: boolean;
           created_at?: string;
+          updated_at?: string;
         };
         Update: {
           id?: string;
@@ -115,8 +151,14 @@ export type Database = {
           name?: string;
           slug?: string;
           description?: string;
+          status?: string;
+          is_featured?: boolean;
+          compare_at_price_bdt?: number | null;
+          seo_title?: string | null;
+          seo_description?: string | null;
           is_active?: boolean;
           created_at?: string;
+          updated_at?: string;
         };
         Relationships: [
           { foreignKeyName: "products_category_id_fkey"; columns: ["category_id"]; isOneToOne: false; referencedRelation: "categories"; referencedColumns: ["id"] },
@@ -292,6 +334,9 @@ export type Database = {
           shipping_address: Json;
           subtotal_bdt: number;
           shipping_bdt: number;
+          discount_bdt: number;
+          coupon_code: string | null;
+          admin_notes: string | null;
           payment_method: string;
           payment_status: string;
           tracking_carrier: string | null;
@@ -301,6 +346,7 @@ export type Database = {
           paid_at: string | null;
           client_request_id: string | null;
           total_bdt: number;
+          final_total_bdt: number;
           created_at: string;
         };
         Insert: {
@@ -310,6 +356,9 @@ export type Database = {
           shipping_address: Json;
           subtotal_bdt: number;
           shipping_bdt?: number;
+          discount_bdt?: number;
+          coupon_code?: string | null;
+          admin_notes?: string | null;
           payment_method?: string;
           payment_status?: string;
           tracking_carrier?: string | null;
@@ -319,6 +368,7 @@ export type Database = {
           paid_at?: string | null;
           client_request_id?: string | null;
           total_bdt?: never;
+          final_total_bdt?: never;
           created_at?: string;
         };
         Update: {
@@ -328,6 +378,9 @@ export type Database = {
           shipping_address?: Json;
           subtotal_bdt?: number;
           shipping_bdt?: number;
+          discount_bdt?: number;
+          coupon_code?: string | null;
+          admin_notes?: string | null;
           payment_method?: string;
           payment_status?: string;
           tracking_carrier?: string | null;
@@ -337,6 +390,7 @@ export type Database = {
           paid_at?: string | null;
           client_request_id?: string | null;
           total_bdt?: never;
+          final_total_bdt?: never;
           created_at?: string;
         };
         Relationships: [
@@ -528,6 +582,81 @@ export type Database = {
           { foreignKeyName: "messages_sender_id_fkey"; columns: ["sender_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
       };
+      collections: {
+        Row: { id: string; name: string; slug: string; description: string; collection_type: string; image_path: string | null; sort_order: number; is_active: boolean; seo_title: string | null; seo_description: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; name: string; slug: string; description?: string; collection_type?: string; image_path?: string | null; sort_order?: number; is_active?: boolean; seo_title?: string | null; seo_description?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; name?: string; slug?: string; description?: string; collection_type?: string; image_path?: string | null; sort_order?: number; is_active?: boolean; seo_title?: string | null; seo_description?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      collection_products: {
+        Row: { collection_id: string; product_id: string; sort_order: number };
+        Insert: { collection_id: string; product_id: string; sort_order?: number };
+        Update: { collection_id?: string; product_id?: string; sort_order?: number };
+        Relationships: [
+          { foreignKeyName: "collection_products_collection_id_fkey"; columns: ["collection_id"]; isOneToOne: false; referencedRelation: "collections"; referencedColumns: ["id"] },
+          { foreignKeyName: "collection_products_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      order_status_history: {
+        Row: { id: string; order_id: string; from_status: string | null; to_status: string; changed_by: string | null; note: string | null; created_at: string };
+        Insert: { id?: string; order_id: string; from_status?: string | null; to_status: string; changed_by?: string | null; note?: string | null; created_at?: string };
+        Update: { id?: string; order_id?: string; from_status?: string | null; to_status?: string; changed_by?: string | null; note?: string | null; created_at?: string };
+        Relationships: [
+          { foreignKeyName: "order_status_history_order_id_fkey"; columns: ["order_id"]; isOneToOne: false; referencedRelation: "orders"; referencedColumns: ["id"] },
+        ];
+      };
+      coupons: {
+        Row: { id: string; code: string; description: string; discount_type: string; discount_value: number; min_purchase_bdt: number; max_discount_bdt: number | null; starts_at: string | null; expires_at: string | null; usage_limit: number | null; per_customer_limit: number | null; usage_count: number; is_active: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; code: string; description?: string; discount_type: string; discount_value: number; min_purchase_bdt?: number; max_discount_bdt?: number | null; starts_at?: string | null; expires_at?: string | null; usage_limit?: number | null; per_customer_limit?: number | null; usage_count?: number; is_active?: boolean; created_at?: string; updated_at?: string };
+        Update: { id?: string; code?: string; description?: string; discount_type?: string; discount_value?: number; min_purchase_bdt?: number; max_discount_bdt?: number | null; starts_at?: string | null; expires_at?: string | null; usage_limit?: number | null; per_customer_limit?: number | null; usage_count?: number; is_active?: boolean; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      coupon_redemptions: {
+        Row: { id: string; coupon_id: string; order_id: string; user_id: string; discount_bdt: number; created_at: string };
+        Insert: { id?: string; coupon_id: string; order_id: string; user_id: string; discount_bdt: number; created_at?: string };
+        Update: { id?: string; coupon_id?: string; order_id?: string; user_id?: string; discount_bdt?: number; created_at?: string };
+        Relationships: [
+          { foreignKeyName: "coupon_redemptions_coupon_id_fkey"; columns: ["coupon_id"]; isOneToOne: false; referencedRelation: "coupons"; referencedColumns: ["id"] },
+          { foreignKeyName: "coupon_redemptions_order_id_fkey"; columns: ["order_id"]; isOneToOne: true; referencedRelation: "orders"; referencedColumns: ["id"] },
+          { foreignKeyName: "coupon_redemptions_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+      homepage_sections: {
+        Row: { id: string; section_key: string; section_type: string; title: string; subtitle: string; body: string; image_path: string | null; cta_label: string | null; cta_url: string | null; config: Json; sort_order: number; is_visible: boolean; updated_at: string };
+        Insert: { id?: string; section_key: string; section_type: string; title?: string; subtitle?: string; body?: string; image_path?: string | null; cta_label?: string | null; cta_url?: string | null; config?: Json; sort_order?: number; is_visible?: boolean; updated_at?: string };
+        Update: { id?: string; section_key?: string; section_type?: string; title?: string; subtitle?: string; body?: string; image_path?: string | null; cta_label?: string | null; cta_url?: string | null; config?: Json; sort_order?: number; is_visible?: boolean; updated_at?: string };
+        Relationships: [];
+      };
+      cms_pages: {
+        Row: { id: string; slug: string; title: string; content: string; page_type: string; is_published: boolean; seo_title: string | null; seo_description: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; slug: string; title: string; content?: string; page_type?: string; is_published?: boolean; seo_title?: string | null; seo_description?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; slug?: string; title?: string; content?: string; page_type?: string; is_published?: boolean; seo_title?: string | null; seo_description?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      navigation_items: {
+        Row: { id: string; location: string; label: string; href: string; sort_order: number; is_visible: boolean; open_in_new_tab: boolean; updated_at: string };
+        Insert: { id?: string; location: string; label: string; href: string; sort_order?: number; is_visible?: boolean; open_in_new_tab?: boolean; updated_at?: string };
+        Update: { id?: string; location?: string; label?: string; href?: string; sort_order?: number; is_visible?: boolean; open_in_new_tab?: boolean; updated_at?: string };
+        Relationships: [];
+      };
+      store_settings: {
+        Row: { key: string; value: Json; is_public: boolean; updated_at: string };
+        Insert: { key: string; value?: Json; is_public?: boolean; updated_at?: string };
+        Update: { key?: string; value?: Json; is_public?: boolean; updated_at?: string };
+        Relationships: [];
+      };
+      media_assets: {
+        Row: { id: string; bucket: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number; alt_text: string; uploaded_by: string | null; created_at: string };
+        Insert: { id?: string; bucket?: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number; alt_text?: string; uploaded_by?: string | null; created_at?: string };
+        Update: { id?: string; bucket?: string; storage_path?: string; file_name?: string; mime_type?: string; size_bytes?: number; alt_text?: string; uploaded_by?: string | null; created_at?: string };
+        Relationships: [];
+      };
+      staff_activity_logs: {
+        Row: { id: string; actor_id: string | null; actor_role: string | null; action: string; entity_type: string; entity_id: string | null; details: Json; created_at: string };
+        Insert: { id?: string; actor_id?: string | null; actor_role?: string | null; action: string; entity_type: string; entity_id?: string | null; details?: Json; created_at?: string };
+        Update: { id?: string; actor_id?: string | null; actor_role?: string | null; action?: string; entity_type?: string; entity_id?: string | null; details?: Json; created_at?: string };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -558,6 +687,12 @@ export type Database = {
       };
       fitora_cancel_own_order: { Args: { p_order_id: string }; Returns: string };
       fitora_mark_cod_paid: { Args: { p_order_id: string }; Returns: undefined };
+      fitora_update_order_notes: { Args: { p_order_id: string; p_notes: string }; Returns: undefined };
+      fitora_validate_coupon: { Args: { p_code: string; p_subtotal_bdt: number }; Returns: { valid: boolean; code: string; discount_bdt: number; message: string }[] };
+      fitora_create_cod_order_with_coupon: { Args: { p_request_id: string; p_shipping_address: Json; p_delivery_zone: string; p_items: Json; p_coupon_code?: string | null }; Returns: string };
+      fitora_log_staff_action: { Args: { p_action: string; p_entity_type: string; p_entity_id?: string | null; p_details?: Json }; Returns: undefined };
+      fitora_list_customers: { Args: Record<PropertyKey, never>; Returns: { id: string; firebase_uid: string; full_name: string | null; phone: string | null; account_status: string; staff_role: string | null; order_count: number; total_spent_bdt: number; last_order_at: string | null; created_at: string }[] };
+      fitora_set_customer_status: { Args: { p_profile_id: string; p_status: string }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
