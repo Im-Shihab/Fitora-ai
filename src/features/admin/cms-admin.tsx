@@ -21,7 +21,7 @@ import {
   type NavigationItem,
 } from "@/features/cms/cms-data";
 import { slugify } from "./admin-data";
-import { AdminEmpty, AdminHeading, AdminState } from "./admin-ui";
+import { AdminBadge, AdminConfirmDialog, AdminEmpty, AdminHeading, AdminState } from "./admin-ui";
 import { MediaPickerButton } from "./media-picker";
 
 type Tab = "homepage" | "pages" | "navigation" | "media";
@@ -103,8 +103,10 @@ function HomepageTab() {
           <thead><tr><th>Order</th><th>Key</th><th>Type</th><th>Headline</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{sections.data.map(s => <tr key={s.id}>
             <td>{s.sort_order}</td><td><code>{s.section_key}</code></td><td>{s.section_type}</td><td>{s.title}</td>
-            <td><span className={`admin-badge ${s.is_visible ? "admin-badge-good" : "admin-badge-warn"}`}>{s.is_visible ? "Visible" : "Hidden"}</span></td>
-            <td><div className="admin-actions"><Button size="sm" variant="outline" onClick={() => openEdit(s)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => del.mutate(s.id)}>Delete</Button></div></td>
+            <td><AdminBadge tone={s.is_visible ? "good" : "warn"}>{s.is_visible ? "Visible" : "Hidden"}</AdminBadge></td>
+            <td><div className="admin-actions"><Button size="sm" variant="outline" onClick={() => openEdit(s)}>Edit</Button>
+              <AdminConfirmDialog title="Delete homepage section?" description={`Remove "${s.title}" from the homepage layout?`} confirmLabel="Delete" disabled={del.isPending} onConfirm={() => del.mutate(s.id)} trigger={<Button size="sm" variant="ghost">Delete</Button>} />
+            </div></td>
           </tr>)}</tbody>
         </table></div>
       )}
@@ -169,8 +171,10 @@ function PagesTab() {
           <thead><tr><th>Title</th><th>URL</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{pages.data.map(p => <tr key={p.id}>
             <td>{p.title}</td><td><code>/fitora/pages/{p.slug}</code></td><td>{p.page_type}</td>
-            <td><span className={`admin-badge ${p.is_published ? "admin-badge-good" : "admin-badge-warn"}`}>{p.is_published ? "Published" : "Draft"}</span></td>
-            <td><div className="admin-actions"><Button size="sm" variant="outline" onClick={() => openEdit(p)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => del.mutate(p.id)}>Delete</Button></div></td>
+            <td><AdminBadge tone={p.is_published ? "good" : "warn"}>{p.is_published ? "Published" : "Draft"}</AdminBadge></td>
+            <td><div className="admin-actions"><Button size="sm" variant="outline" onClick={() => openEdit(p)}>Edit</Button>
+              <AdminConfirmDialog title="Delete content page?" description={`Delete "${p.title}" (/fitora/pages/${p.slug})?`} confirmLabel="Delete" disabled={del.isPending} onConfirm={() => del.mutate(p.id)} trigger={<Button size="sm" variant="ghost">Delete</Button>} />
+            </div></td>
           </tr>)}</tbody>
         </table></div>
       )}
@@ -228,8 +232,10 @@ function NavigationTab() {
           <thead><tr><th>Location</th><th>Order</th><th>Label</th><th>Destination</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{items.data.map(item => <tr key={item.id}>
             <td>{item.location}</td><td>{item.sort_order}</td><td>{item.label}</td><td><code>{item.href}</code></td>
-            <td><span className={`admin-badge ${item.is_visible ? "admin-badge-good" : "admin-badge-warn"}`}>{item.is_visible ? "Visible" : "Hidden"}</span></td>
-            <td><div className="admin-actions"><Button size="sm" variant="outline" onClick={() => openEdit(item)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => del.mutate(item.id)}>Delete</Button></div></td>
+            <td><AdminBadge tone={item.is_visible ? "good" : "warn"}>{item.is_visible ? "Visible" : "Hidden"}</AdminBadge></td>
+            <td><div className="admin-actions"><Button size="sm" variant="outline" onClick={() => openEdit(item)}>Edit</Button>
+              <AdminConfirmDialog title="Delete menu link?" description={`Remove "${item.label}" from ${item.location} navigation?`} confirmLabel="Delete" disabled={del.isPending} onConfirm={() => del.mutate(item.id)} trigger={<Button size="sm" variant="ghost">Delete</Button>} />
+            </div></td>
           </tr>)}</tbody>
         </table></div>
       )}
@@ -274,7 +280,7 @@ function MediaTab() {
               <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(asset.storage_path); setCopied(asset.id); }}>
                 {copied === asset.id ? "Copied" : "Copy path"}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => del.mutate(asset)}>Delete</Button>
+              <AdminConfirmDialog title="Delete media asset?" description={`Permanently delete "${asset.file_name}" from storage?`} confirmLabel="Delete" disabled={del.isPending} onConfirm={() => del.mutate(asset)} trigger={<Button size="sm" variant="ghost">Delete</Button>} />
             </div>
           </article>
         ))}</div>

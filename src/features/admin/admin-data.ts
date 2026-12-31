@@ -11,9 +11,18 @@ export type AdminProduct = Tables<"products"> & {
 };
 export type AdminOrder = Pick<Tables<"orders">, "id" | "status" | "total_bdt" | "payment_status" | "payment_method" | "created_at">;
 export type AdminOrderDetail = Tables<"orders"> & { order_items: Tables<"order_items">[] };
-export type LowStock = Pick<Tables<"product_variants">, "id" | "product_id" | "sku" | "size" | "color" | "stock"> & {
+export type LowStock = Pick<Tables<"product_variants">, "id" | "product_id" | "sku" | "size" | "color" | "stock" | "stock_confirmed"> & {
   products: { name: string; is_active: boolean };
 };
+export type TopSellingProduct = {
+  key: string;
+  product_name: string;
+  variant_id: string | null;
+  quantity: number;
+  revenue_bdt: number;
+};
+export type RecentCustomerMessage = Pick<Tables<"messages">, "id" | "user_id" | "body" | "created_at" | "staff_read_at" | "order_id">;
+export type RecentStaffActivity = Pick<Tables<"staff_activity_logs">, "id" | "action" | "entity_type" | "entity_id" | "actor_role" | "created_at">;
 function db() {
   if (!supabase) throw new Error("Supabase is not configured. Add the project URL and publishable key to .env.local.");
   return supabase;
@@ -252,10 +261,71 @@ export async function markCodOrderPaid(id: string) {
 }
 export async function lowStock(signal: AbortSignal) {
   if (await isDemoCatalog()) return useDemoStore.getState().products.filter(p => p.is_active)
-    .flatMap(p => p.product_variants.filter(v => v.stock <= 5).map(v => ({...v, products: {name: p.name, is_active: p.is_active}})));
+    .flatMap(p => p.product_variants.filter(v => !v.stock_confirmed || v.stock <= 5).map(v => ({...v, products: {name: p.name, is_active: p.is_active}})));
   return allRows<LowStock>((from,to) => db().from("product_variants")
-    .select("id,product_id,sku,size,color,stock,products!inner(name,is_active)", {count:"exact"})
-    .eq("products.is_active", true).lte("stock", 5).order("stock").order("id").range(from,to).abortSignal(signal));
+    .select("id,product_id,sku,size,color,stock,stock_confirmed,products!inner(name,is_active)", {count:"exact"})
+    .eq("products.is_active", true).or("stock_confirmed.eq.false,stock.lte.5").order("stock").order("id").range(from,to).abortSignal(signal));
+}
+export async function adminTopProducts(days: number | null, signal: AbortSignal): Promise<TopSellingProduct[]> {
+  if (await isDemoCatalog()) {
+    const cutoff = days ? Date.now() - days * 86_400_000 : 0;
+    const map = new Map<string, TopSellingProduct>();
+    for (const order of useDemoStore.getState().orders) {
+      if (order.status === "cancelled") continue;
+      if (cutoff && Date.parse(order.created_at) < cutoff) continue;
+      for (const item of order.order_items) {
+        const key = item.product_name.toLowerCase();
+        const prev = map.get(key) ?? { key, product_name: item.product_name, variant_id: item.variant_id, quantity: 0, revenue_bdt: 0 };
+        prev.quantity += item.quantity;
+        prev.revenue_bdt = (Math.round(prev.revenue_bdt * 100) + Math.round(Number(item.line_total_bdt) * 100)) / 100;
+        map.set(key, prev);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.revenue_bdt - a.revenue_bdt || b.quantity - a.quantity).slice(0, 5);
+  }
+  const cutoffIso = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
+  let query = db()
+    .from("order_items")
+    .select("variant_id,product_name,quantity,line_total_bdt,orders!inner(created_at,status)")
+    .neq("orders.status", "cancelled")
+    .limit(500)
+    .abortSignal(signal);
+  if (cutoffIso) query = query.gte("orders.created_at", cutoffIso);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  const map = new Map<string, TopSellingProduct>();
+  for (const row of data ?? []) {
+    const key = row.product_name.toLowerCase();
+    const prev = map.get(key) ?? { key, product_name: row.product_name, variant_id: row.variant_id, quantity: 0, revenue_bdt: 0 };
+    prev.quantity += Number(row.quantity) || 0;
+    prev.revenue_bdt = (Math.round(prev.revenue_bdt * 100) + Math.round(Number(row.line_total_bdt) * 100)) / 100;
+    if (!prev.variant_id && row.variant_id) prev.variant_id = row.variant_id;
+    map.set(key, prev);
+  }
+  return [...map.values()].sort((a, b) => b.revenue_bdt - a.revenue_bdt || b.quantity - a.quantity).slice(0, 5);
+}
+export async function adminRecentMessages(signal: AbortSignal): Promise<RecentCustomerMessage[]> {
+  if (await isDemoCatalog()) return [];
+  const { data, error } = await db()
+    .from("messages")
+    .select("id,user_id,body,created_at,staff_read_at,order_id")
+    .eq("sender_kind", "customer")
+    .order("created_at", { ascending: false })
+    .limit(6)
+    .abortSignal(signal);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+export async function adminRecentStaffActivity(signal: AbortSignal): Promise<RecentStaffActivity[]> {
+  if (await isDemoCatalog()) return [];
+  const { data, error } = await db()
+    .from("staff_activity_logs")
+    .select("id,action,entity_type,entity_id,actor_role,created_at")
+    .order("created_at", { ascending: false })
+    .limit(6)
+    .abortSignal(signal);
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 export const orderStatuses = ["pending","confirmed","processing","shipped","delivered","cancelled"] as const;
 export function nextOrderStatuses(status: string): string[] {

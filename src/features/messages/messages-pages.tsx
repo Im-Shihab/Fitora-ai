@@ -6,7 +6,7 @@ import { unreadCount, useMessagePreview } from "@/stores/message-preview";
 import { isDemoCatalog } from "@/features/catalog/catalog-source";
 import { useAuth } from "@/features/auth/auth-context";
 import { supabase } from "@/lib/supabase";
-import { AdminHeading } from "@/features/admin/admin-ui";
+import { AdminBadge, AdminHeading, AdminSearchInput } from "@/features/admin/admin-ui";
 import { MessageThread } from "./message-thread";
 import { customerMessages, staffMessages, subscribeMessages } from "./message-data";
 import "./messages.css";
@@ -51,6 +51,7 @@ export function StaffInboxPage() {
     enabled: !authLoading && !!user && user.emailVerified && mode.isSuccess && !mode.data && !!supabase,
   });
   const [selected, setSelected] = useState("");
+  const [threadSearch, setThreadSearch] = useState("");
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!mode.isSuccess || mode.data || !supabase) return;
@@ -67,17 +68,26 @@ export function StaffInboxPage() {
         unread: (found?.unread ?? 0) + (message.sender_kind === "customer" && !message.staff_read_at ? 1 : 0),
       });
     }
-    return [...map.entries()].sort((a, b) => b[1].last.created_at.localeCompare(a[1].last.created_at));
-  }, [live.data]);
+    const q = threadSearch.trim().toLowerCase();
+    return [...map.entries()]
+      .filter(([customerId, thread]) => !q || `${customerId} ${thread.last.body}`.toLowerCase().includes(q))
+      .sort((a, b) => b[1].last.created_at.localeCompare(a[1].last.created_at));
+  }, [live.data, threadSearch]);
   const unread = mode.data ? unreadCount(messages, "staff") : threads.reduce((n, [, t]) => n + t.unread, 0);
   const last = messages[messages.length - 1];
-  return <div className="messages-page staff-inbox">
-    <AdminHeading title="Staff inbox" description="Review customer conversations and reply." />
+  return <div className="admin-page staff-inbox">
+    <AdminHeading title="Inbox" description="Review customer conversations, filter threads, and reply in real time." />
     {mode.data && <p className="message-preview-note">Local demo preview. Messages reset when the demo data is cleared.</p>}
     {!mode.data && live.isError && <p className="message-error" role="alert">Inbox could not be loaded. Check your staff access.</p>}
     <div className="inbox-layout">
       <aside className="inbox-list" aria-label="Conversations">
-        <h2>Conversations {unread > 0 && <span className="message-count">{unread}</span>}</h2>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Conversations</h2>
+          {unread > 0 && <AdminBadge tone="brand">{unread} unread</AdminBadge>}
+        </div>
+        <div style={{ marginBottom: 10 }}>
+          <AdminSearchInput value={threadSearch} onChange={setThreadSearch} placeholder="Search conversations…" ariaLabel="Search conversations" />
+        </div>
         {!mode.data ? threads.length === 0 ? <p className="message-empty">No conversations yet.</p> : threads.map(([customerId, thread]) => <button key={customerId} className="inbox-entry" aria-pressed={selected === customerId} onClick={() => setSelected(customerId)}>
           <MessageCircle size={19} /><span><strong>Customer · {customerId.slice(0, 8)}</strong><small>{thread.last.body}</small></span>
           {thread.unread > 0 && <span className="message-count" aria-label={thread.unread + " unread"}>{thread.unread}</span>}
