@@ -30,7 +30,7 @@ export function HomePage() {
         <p>Thoughtful pieces, effortless style. Find the looks that feel like you.</p>
         <div className="catalog-hero-actions">
           <Link to="/fitora/shop" className="home-cta">Shop the collection <ArrowRight size={18} /></Link>
-          <Link to="/fitora/shop" className="hero-secondary-link">Virtual Try-On <span className="beta-pill">Coming soon</span></Link>
+          <Link to="/fitora/try-on" className="hero-secondary-link">Virtual Try-On <span className="beta-pill">Coming soon</span></Link>
         </div>
       </div>
       <div className="catalog-hero-art"><img src="/fitora-virtual-fitting-studio.png" alt="Two models previewing outfits in Fitora’s virtual fashion fitting studio" fetchPriority="high" /></div>

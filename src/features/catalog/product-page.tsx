@@ -148,7 +148,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
             <p className="mt-3 text-sm text-muted">A measurement chart has not been provided for this product. Compare with a similar garment you own before choosing.</p>
           </Modal>
         </div>
-        <div className="stock-status" role="status">{!variant ? "No variants available" : !variant.stock_confirmed ? "Stock availability needs confirmation" : variant.stock > 0 ? `In stock · ${variant.stock} available` : "Out of stock"}</div>
+        <div className="stock-status" role="status">{!variant ? "No variants available" : !variant.stock_confirmed ? "Availability unconfirmed" : variant.stock > 0 ? `In stock · ${variant.stock} available` : "Out of stock"}</div>
         <div className="purchase-actions">
           <div className="quantity-control" aria-label="Quantity">
             <button aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity(q => q-1)}><Minus size={16} /></button>

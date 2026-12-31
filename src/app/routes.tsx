@@ -12,6 +12,7 @@ const StyleguidePage = lazy(() => import("@/features/styleguide/styleguide-page"
 const ProfilePage = lazy(() => import("@/features/account/profile-page").then(module => ({ default: module.ProfilePage })));
 const ShopPage = lazy(() => import("@/features/catalog/shop-page").then(module => ({ default: module.ShopPage })));
 const MenPage = lazy(() => import("@/features/catalog/men-page").then(module => ({ default: module.MenPage })));
+const TryOnComingSoonPage = lazy(() => import("@/features/catalog/try-on-coming-soon").then(module => ({ default: module.TryOnComingSoonPage })));
 const CategoriesPage = lazy(() => import("@/features/catalog/categories-page").then(module => ({ default: module.CategoriesPage })));
 const ProductPage = lazy(() => import("@/features/catalog/product-page").then(module => ({ default: module.ProductPage })));
 const CartPage = lazy(() => import("@/features/cart/shopping-pages").then(module => ({ default: module.CartPage })));
@@ -59,6 +60,7 @@ export function AppRoutes() {
             <Route index element={<HomePage />} />
             <Route path="shop" element={<ShopPage />} />
             <Route path="men" element={<MenPage />} />
+            <Route path="try-on" element={<TryOnComingSoonPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="category/:slug" element={<CategoriesPage redirectToShop />} />
             <Route path="product/:slug" element={<ProductPage />} />

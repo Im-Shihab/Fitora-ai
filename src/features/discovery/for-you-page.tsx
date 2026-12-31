@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/features/auth/auth-context";
 import { useShopping } from "@/stores/shopping";
 import { useDiscovery } from "@/stores/discovery";
 import { CatalogConfigurationError, fetchCatalog } from "@/features/catalog/catalog-data";
@@ -15,20 +15,16 @@ import "./discovery.css";
 export function ForYouPage() {
   const wishlist = useShopping(state => state.wishlist);
   const views = useDiscovery(state => state.views);
-  const [userId, setUserId] = useState<string | null>(null);
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.uid ?? null;
   const clearViews = useDiscovery(state => state.clearViews);
-  useEffect(() => {
-    if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null));
-    return () => data.subscription.unsubscribe();
-  }, []);
   const catalog = useQuery({
     queryKey: ["catalog", "discovery"], queryFn: ({signal}) => fetchCatalog(signal),
     staleTime: 60_000, retry: (count, error) => !(error instanceof CatalogConfigurationError) && count < 1,
   });
   const orders = useQuery({
     queryKey: ["discovery", "orders", userId], queryFn: ({signal}) => fetchOrderPreferences(userId!, signal),
-    enabled: !!userId, staleTime: 60_000, retry: 0,
+    enabled: !authLoading && !!userId, staleTime: 60_000, retry: 0,
   });
   const preferences = useMemo<Preference[]>(() => [
     ...wishlist.map(item => ({ productId: item.productId, color: item.color, price: item.price, source: "wishlist" as const })),

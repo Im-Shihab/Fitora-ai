@@ -31,10 +31,7 @@ export function StorefrontFooter() {
       <section className="footer-brand-block" aria-label="About Fitora">
         <Link to="/fitora" className="footer-brand"><BrandMark /></Link>
         <p>Style for all the moments that make a day yours.</p>
-        <div className="footer-socials" aria-label="Social media">
-          <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" aria-label="Open Facebook"><span aria-hidden="true">f</span></a>
-          <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" aria-label="Open Instagram"><span aria-hidden="true">◎</span></a>
-        </div>
+        <p className="footer-socials-note">Follow Fitora on social — profile links coming soon.</p>
       </section>
       <nav className="footer-link-column" aria-label="Shop categories"><h2>Shop</h2><Link to="/fitora/shop">Shop all</Link>
         {categories.map(([label, slug]) => <Link key={slug} to={`/fitora/shop?category=${slug}`}>{label}</Link>)}
@@ -42,9 +39,9 @@ export function StorefrontFooter() {
       <nav className="footer-link-column" aria-label="Customer care"><h2>Customer care</h2>
         <Link to="/fitora/account">My account</Link><Link to="/fitora/account/orders">Order tracking</Link><Link to="/fitora/account/messages">Contact support</Link><Link to="/fitora/cart">Your Bag</Link><Link to="/fitora/wishlist">Wishlist</Link>
       </nav>
-      <div className="footer-help-block"><h2>Policies & support</h2>
-        <div className="footer-policy-links">{policies.map(label => <a key={label} href={`mailto:${contact}?subject=${encodeURIComponent(label)}`}>{label}<ArrowUpRight size={12} /></a>)}</div>
-        <p>Need help with a policy or an order? Email our team and we’ll help you out.</p>
+      <div className="footer-help-block"><h2>Policy questions</h2>
+        <div className="footer-policy-links">{policies.map(label => <a key={label} href={`mailto:${contact}?subject=${encodeURIComponent(label)}`}>Ask about {label.toLowerCase()}<ArrowUpRight size={12} /></a>)}</div>
+        <p>These links contact our team by email; policy pages are not published yet.</p>
       </div>
     </div>
     <div className="footer-lower">

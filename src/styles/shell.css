@@ -124,6 +124,7 @@
 .footer-brand .brand-logo { width: 142px; height: 50px; }
 .footer-brand > span { display: none; }
 .footer-socials { display: flex; gap: 7px; margin-top: 17px; }
+.footer-socials-note { margin-top: 17px !important; font-size: 11px !important; }
 .footer-socials a { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #d9cec5; color: #742d45; }
 .footer-socials a:hover { color: #fffaf6; background: #742d45; }
 .footer-policy-links { display: grid; gap: 9px; }

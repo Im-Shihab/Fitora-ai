@@ -24,9 +24,10 @@ export function ProductsAdminPage() {
     {archive.error && <AdminState error={archive.error} />}
     <AdminState loading={products.isPending} error={products.error} retry={() => void products.refetch()}>
       {!filtered.length ? <AdminEmpty>No matching products.</AdminEmpty> :
-        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Variants</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Variants</th><th>Stock</th><th>Inventory confirmation</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{filtered.map(p => <tr key={p.id}><td><Link to={`/fitora/admin/products/${p.id}/edit`}>{p.name}</Link></td>
             <td>{p.categories?.name ?? "—"}</td><td>{p.product_variants.length}</td><td>{p.product_variants.reduce((s,v) => s+v.stock,0)}</td>
+            <td>{!p.product_variants.length ? "No variants" : p.product_variants.every(v=>v.stock_confirmed) ? "Confirmed" : "Needs confirmation"}</td>
             <td>{p.is_active ? "Active" : "Archived"}</td><td><div className="admin-actions">
               <Button asChild size="sm" variant="outline"><Link to={`/fitora/admin/products/${p.id}/edit`}>Edit</Link></Button>
               <Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => archive.mutate({id:p.id,active:!p.is_active})}>{p.is_active ? "Archive" : "Restore"}</Button>
@@ -82,6 +83,7 @@ function VariantEditor({productId, variant, done}:{productId:string; variant?:Ta
   const save = useMutation({mutationFn:(value:VariantForm) => saveVariant(productId,value,variant?.id), onSuccess:() => {refresh();done();}});
   return <form className="admin-form admin-panel" onSubmit={form.handleSubmit(value => save.mutate(value))}>
     <h3>{variant ? "Edit variant" : "Add variant"}</h3>
+    <p className="admin-note">Saving confirms this exact stock quantity. Enter 0 when the variant is confirmed out of stock.</p>
     <div className="admin-field-grid">
       <label>SKU<Input {...form.register("sku")} /></label><label>Size<Input {...form.register("size")} /></label>
       <label>Color<Input {...form.register("color")} /></label>
@@ -98,8 +100,9 @@ function VariantManager({ product }: { product: AdminProduct }) {
   return <section className="admin-section"><div className="admin-section-head"><h2>Variants & stock</h2><Button size="sm" onClick={() => setEditing("new")}>Add variant</Button></div>
     {editing && <VariantEditor key={editing} productId={product.id} variant={product.product_variants.find(v => v.id === editing)} done={() => setEditing(null)} />}
     {!product.product_variants.length ? <AdminEmpty>No variants yet.</AdminEmpty> :
-      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>SKU</th><th>Size / color</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>SKU</th><th>Size / color</th><th>Price</th><th>Stock</th><th>Confirmation</th><th></th></tr></thead>
         <tbody>{product.product_variants.map(v => <tr key={v.id}><td>{v.sku}</td><td>{v.size} / {v.color}</td><td>{formatBdt(v.price_bdt)}</td><td>{v.stock}</td>
+          <td>{v.stock_confirmed ? "Confirmed" : "Needs confirmation"}</td>
           <td><Button size="sm" variant="outline" onClick={() => setEditing(v.id)}>Edit</Button></td></tr>)}</tbody></table></div>}
   </section>;
 }

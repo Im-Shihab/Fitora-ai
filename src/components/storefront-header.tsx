@@ -44,7 +44,7 @@ export function StorefrontHeader() {
       </NavigationDrawer>
       <Link to="/fitora" className="store-brand" aria-label="Fitora home"><BrandMark /></Link>
       <nav className="store-nav" aria-label="Store navigation">
-        {links.slice(1).map(link => <NavLink key={link.to} to={link.to}>{link.label}</NavLink>)}
+        {links.map(link => <NavLink key={link.to} to={link.to} end={link.to === "/fitora"}>{link.label}</NavLink>)}
       </nav>
       <div className="desktop-search"><SearchForm /></div>
       <div className="store-actions">

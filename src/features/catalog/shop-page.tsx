@@ -11,6 +11,7 @@ export function ShopPage() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const [open, setOpen] = useState(false);
+  const [colorSearch, setColorSearch] = useState("");
   const catalog = useQuery({
     queryKey: ["catalog", "all"],
     queryFn: ({signal}) => fetchCatalog(signal),
@@ -74,7 +75,8 @@ export function ShopPage() {
             {unique(options.sizes, filters.size).map(value => <button type="button" key={value} className="filter-chip" aria-pressed={filters.size.split(",").includes(value)} onClick={() => toggleFilter("size", value)}>{value}</button>)}
           </div></fieldset>
           <fieldset className="chip-filter"><legend>Color</legend><div className="filter-chips">
-            {unique(options.colors, filters.color).map((value,index) => <button type="button" key={value} className="filter-chip color-chip" aria-pressed={filters.color.split(",").includes(value)} onClick={() => toggleFilter("color", value)}><i style={{backgroundColor: ["#733249","#d4c2ad","#282727","#405a7b","#e5ded5","#81735b"][index % 6]}} />{value}</button>)}
+            <input className="color-search" type="search" value={colorSearch} onChange={event=>setColorSearch(event.target.value)} placeholder="Find a color" aria-label="Find a color" />
+            {unique(options.colors, filters.color).filter(value=>value.toLowerCase().includes(colorSearch.toLowerCase())).map((value,index) => <button type="button" key={value} className="filter-chip color-chip" aria-pressed={filters.color.split(",").includes(value)} onClick={() => toggleFilter("color", value)}><i style={{backgroundColor: ["#733249","#d4c2ad","#282727","#405a7b","#e5ded5","#81735b"][index % 6]}} />{value}</button>)}
           </div></fieldset>
           <fieldset><legend>Price (BDT)</legend><div className="price-fields">
             <input type="number" min="0" step="0.01" value={filters.min} onChange={e => setPrice("min", e.target.value)} placeholder="Min" aria-label="Minimum price in BDT" />
