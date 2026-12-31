@@ -47,7 +47,7 @@ export function TryOnComingSoonPage() {
       </div>
     </div>
     <figure className="try-on-studio-media">
-      <img src="/fitora-virtual-fitting-studio.png" alt="Concept preview of Fitora’s virtual fitting studio" />
+      <img src="/fitora-virtual-fitting-studio.png" alt="Editorial preview of Fitora’s burgundy and warm ivory virtual fitting studio" />
       <figcaption>Studio concept preview · 3D try-on launching soon</figcaption>
     </figure>
   </section>;

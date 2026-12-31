@@ -53,7 +53,7 @@ export function HomePage() {
           <Link to="/fitora/try-on" className="hero-secondary-link"><Sparkles size={15} aria-hidden="true" /> Virtual Try-On <span className="beta-pill">Coming soon</span></Link>
         </div>
       </div>
-      <div className="catalog-hero-art"><img src={heroImage} alt="Two models previewing outfits in Fitora’s virtual fashion fitting studio" fetchPriority="high" /></div>
+      <div className="catalog-hero-art"><img src={heroImage} alt="Two models in burgundy and oatmeal contemporary attire inside Fitora’s warm ivory studio" fetchPriority="high" /></div>
     </section>
     {promoSections.map(section => (
       <section key={section.id} className="catalog-section">
