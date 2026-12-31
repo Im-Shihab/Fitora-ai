@@ -31,6 +31,7 @@ type FirebaseUserRecord = {
   email?: string;
   emailVerified?: boolean;
   disabled?: boolean;
+  validSince?: string;
   customAttributes?: string;
 };
 
@@ -79,15 +80,18 @@ function allowedOrigins(): Set<string> {
 function corsHeadersFor(request: Request): Record<string, string> {
   const origin = request.headers.get("origin") ?? "";
   const allowed = allowedOrigins();
-  const allowOrigin = allowed.has(origin) ? origin : "https://fitorawear.vercel.app";
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
   };
+  // Omit Access-Control-Allow-Origin entirely for untrusted origins.
+  if (origin && allowed.has(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
 }
 
 function jsonResponse(request: Request, status: number, body: unknown): Response {
@@ -225,6 +229,7 @@ Deno.serve(async (request) => {
   // 1. Cryptographically verify Firebase ID token against Google's public JWKS.
   // Never trust UID, email, or role submitted in the request body.
   let verifiedSub: string;
+  let verifiedIat: number | null;
   let tokenEmailVerified: boolean;
   try {
     const { payload } = await jwtVerify(idToken, FIREBASE_JWKS, {
@@ -241,6 +246,7 @@ Deno.serve(async (request) => {
       return jsonResponse(request, 403, { error: "Verify your email before using Fitora." });
     }
     verifiedSub = sub;
+    verifiedIat = typeof payload.iat === "number" && Number.isFinite(payload.iat) ? payload.iat : null;
     tokenEmailVerified = true;
   } catch {
     return jsonResponse(request, 401, { error: "Your sign-in session is invalid or expired. Please sign in again." });
@@ -261,6 +267,11 @@ Deno.serve(async (request) => {
     if (account.disabled === true) {
       return jsonResponse(request, 403, { error: "This account is disabled. Contact support." });
     }
+    // Reject ID tokens minted before Firebase revoked the user's refresh tokens.
+    const validSinceSec = account.validSince ? Number(account.validSince) : NaN;
+    if (Number.isFinite(validSinceSec) && validSinceSec > 0 && (verifiedIat === null || verifiedIat < validSinceSec)) {
+      return jsonResponse(request, 401, { error: "Your session has been revoked. Please sign in again." });
+    }
     const email = account.email?.trim().toLowerCase() ?? "";
     if (!email || account.emailVerified !== true || !tokenEmailVerified) {
       return jsonResponse(request, 403, { error: "Verify your email before using Fitora." });
@@ -271,9 +282,9 @@ Deno.serve(async (request) => {
     const existing = parseExistingClaims(account.customAttributes);
     const alreadySynced =
       existing.role === "authenticated" &&
-      Boolean(existing.staff) === isSuperAdmin &&
-      Boolean(existing.admin) === isSuperAdmin &&
-      Boolean(existing.superAdmin) === isSuperAdmin;
+      (isSuperAdmin
+        ? existing.staff === true && existing.admin === true && existing.superAdmin === true
+        : !("staff" in existing) && !("admin" in existing) && !("superAdmin" in existing));
 
     if (!alreadySynced) {
       const nextClaims: Record<string, unknown> = { ...existing };

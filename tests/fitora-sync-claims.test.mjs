@@ -44,6 +44,9 @@ test("fitora-sync-claims enforces exact four Super Admin emails matching Postgre
 test("fitora-sync-claims checks live Firebase account status, preserves unrelated claims, and rate-limits", () => {
   assert.match(fnCode, /accounts:lookup/);
   assert.match(fnCode, /account\.disabled === true/);
+  assert.match(fnCode, /validSince/);
+  assert.match(fnCode, /verifiedIat < validSinceSec/);
+  assert.match(fnCode, /existing\.staff === true && existing\.admin === true && existing\.superAdmin === true/);
   assert.match(fnCode, /account\.emailVerified !== true/);
   assert.match(fnCode, /const nextClaims: Record<string, unknown> = \{ \.\.\.existing \};/);
   assert.match(fnCode, /for \(const key of \["role", "staff", "admin", "superAdmin"\]\) delete nextClaims\[key\];/);
