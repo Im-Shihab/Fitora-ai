@@ -8,10 +8,10 @@ import "./catalog.css";
 export function HomePage() {
   const retry = (count: number, error: Error) => !(error instanceof CatalogConfigurationError) && count < 1;
   const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: ({signal}) => fetchCategories(signal), retry, staleTime: 60_000 });
-  const arrivals = useQuery({ queryKey: ["catalog", "arrivals"], queryFn: ({signal}) => fetchNewArrivals(signal), retry, staleTime: 60_000 });
+  const arrivals = useQuery({ queryKey: ["catalog", "arrivals", "Taaga"], queryFn: ({signal}) => fetchNewArrivals(signal, "Taaga"), retry, staleTime: 60_000 });
   const catalog = useQuery({ queryKey: ["catalog", "all"], queryFn: ({signal}) => fetchCatalog(signal), retry, staleTime: 60_000 });
   const categoryOrder = ["coats-and-jackets", "coordinated-sets", "dresses", "maternity", "skirts-and-pants", "tops", "tunics"];
-  const orderedCategories = categories.data ? [...categories.data].sort((a,b) => {
+  const orderedCategories = categories.data ? [...categories.data].filter(category => categoryOrder.includes(category.slug)).sort((a,b) => {
     const rankA = categoryOrder.indexOf(a.slug);
     const rankB = categoryOrder.indexOf(b.slug);
     return (rankA < 0 ? categoryOrder.length : rankA) - (rankB < 0 ? categoryOrder.length : rankB) || a.name.localeCompare(b.name);

@@ -14,11 +14,12 @@ export function CategoriesPage({ redirectToShop = false }: { redirectToShop?: bo
     retry: (count, error) => !(error instanceof CatalogConfigurationError) && count < 1,
   });
   if (redirectToShop) return <Navigate replace to={"/fitora/shop?" + new URLSearchParams({category: slug ?? ""})} />;
+  const womenCategories = categories.data?.filter(category => !category.slug.startsWith("mens-") && category.slug !== "panjabi-waistcoats") ?? [];
   return <div className="catalog-home">
     <div className="shop-heading"><div className="page-kicker">Fitora / Browse</div><h1>Categories</h1><p>Explore the collection by category.</p></div>
     {categories.isPending ? <div className="category-grid" role="status" aria-label="Loading categories">{Array.from({length:4},(_,i) => <div key={i} className="category-placeholder" />)}</div> :
      categories.isError ? <DataError error={categories.error} retry={() => void categories.refetch()} /> :
-     !categories.data.length ? <EmptyCatalog title="No categories yet">Categories will appear here when the catalog is ready.</EmptyCatalog> :
-     <div className="category-grid">{categories.data.map((category,index) => <CategoryTile key={category.id} category={category} index={index} />)}</div>}
+     !womenCategories.length ? <EmptyCatalog title="No categories yet">Categories will appear here when the catalog is ready.</EmptyCatalog> :
+     <div className="category-grid">{womenCategories.map((category,index) => <CategoryTile key={category.id} category={category} index={index} />)}</div>}
   </div>;
 }

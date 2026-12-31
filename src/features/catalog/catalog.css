@@ -162,6 +162,20 @@
   .catalog-text-link { font-size: 12px; }
   .results-bar { flex-wrap: wrap; }
 }
+.men-hero { position: relative; isolation: isolate; display: flex; min-height: clamp(330px, 36vw, 500px); align-items: center; overflow: hidden; padding: clamp(30px, 7vw, 100px); background: #eee7df; }
+.men-hero > div { position: relative; z-index: 1; max-width: 610px; }
+.men-hero h1 { max-width: 600px; margin: 16px 0; font-family: var(--font-editorial); font-size: clamp(48px, 7vw, 94px); font-weight: 400; line-height: .96; letter-spacing: -.055em; }
+.men-hero h1 em { color: #742d45; font-weight: 400; }
+.men-hero p { max-width: 380px; margin: 0 0 22px; color: #5d554e; font-size: 15px; line-height: 1.65; }
+.men-hero-mark { position: absolute; z-index: -1; right: 3%; top: -22%; color: #742d450a; font-family: var(--font-editorial); font-size: clamp(280px, 45vw, 650px); line-height: 1; }
+.men-category-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.men-category-card { display: flex; min-height: 150px; align-items: end; justify-content: space-between; gap: 14px; padding: 18px; border: 1px solid #d9cec5; color: #302925; background: #fffefa; text-decoration: none; transition: background .18s ease, color .18s ease; }
+.men-category-card span { font-family: var(--font-editorial); font-size: clamp(18px, 2vw, 25px); line-height: 1.1; }
+.men-category-card svg { flex: none; color: #742d45; }
+.men-category-card:hover { background: #742d45; color: #fffaf6; }
+.men-category-card:hover svg { color: #fffaf6; }
+@media (max-width: 1000px) { .men-category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .men-hero { min-height: 390px; padding: 30px 24px; } .men-hero h1 { max-width: 420px; font-size: clamp(48px, 11vw, 72px); } .men-hero-mark { right: -10%; top: 24%; font-size: 350px; } .men-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .men-category-card { min-height: 120px; padding: 14px; } }
 
 /* Fitora editorial storefront refinements */
 .catalog-hero h1 em { color: #742d45; }

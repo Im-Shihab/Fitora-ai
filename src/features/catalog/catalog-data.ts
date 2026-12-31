@@ -44,9 +44,11 @@ export async function fetchCategories(signal: AbortSignal): Promise<Category[]> 
   if (error) throw error;
   return data ?? [];
 }
-export async function fetchNewArrivals(signal: AbortSignal): Promise<CatalogProduct[]> {
-  if (await isDemoCatalog()) return demoCatalog().slice(0, 8);
-  const { data, error } = await productQuery(signal).limit(100);
+export async function fetchNewArrivals(signal: AbortSignal, brand?: string): Promise<CatalogProduct[]> {
+  if (await isDemoCatalog()) return demoCatalog().filter(product => !brand || product.brand === brand).slice(0, 8);
+  const query = productQuery(signal);
+  if (brand) query.eq("brand", brand);
+  const { data, error } = await query.limit(100);
   if (error) throw error;
   return (data ?? []).map(normalizeProduct).sort((a,b) => Number(b.product_variants.some(v => v.stock_confirmed && v.stock > 0)) - Number(a.product_variants.some(v => v.stock_confirmed && v.stock > 0))).slice(0, 8);
 }

@@ -25,7 +25,8 @@ export function ShopPage() {
       if (product.categories) categories.set(product.categories.slug, product.categories.name);
       for (const variant of product.product_variants) { sizes.add(variant.size); colors.add(variant.color); }
     }
-    return { categories: [...categories.entries()].sort((a,b) => a[1].localeCompare(b[1])),
+    const brands = [...new Set(products.map(product => product.brand).filter(Boolean))].sort();
+    return { categories: [...categories.entries()].sort((a,b) => a[1].localeCompare(b[1])), brands,
       sizes: [...sizes].sort(), colors: [...colors].sort() };
   }, [products]);
   const matched = useMemo(() => filterProducts(products, filters), [products, filters]);
@@ -36,7 +37,7 @@ export function ShopPage() {
       setParams(writeFilters({...filters, page: pages}), {replace: true});
     }
   }, [catalog.isSuccess, filters, pages, setParams]);
-  function toggleFilter(key: "category" | "size" | "color" | "rating", value: string) {
+  function toggleFilter(key: "category" | "brand" | "size" | "color" | "rating", value: string) {
     const current = filters[key] ? filters[key].split(",").filter(Boolean) : [];
     const next = current.includes(value) ? current.filter(item => item !== value) : [...current, value];
     setParams(writeFilters({...filters, [key]: next.join(","), page: 1}));
@@ -65,6 +66,9 @@ export function ShopPage() {
           <label className="stock-filter"><input type="checkbox" checked={filters.inStock} onChange={e => setParams(writeFilters({...filters, inStock: e.target.checked, page: 1}))} /> In stock only</label>
           <fieldset className="chip-filter"><legend>Category</legend><div className="filter-chips">
             {options.categories.map(([slug,name]) => <button type="button" key={slug} className="filter-chip" aria-pressed={filters.category.split(",").includes(slug)} onClick={() => toggleFilter("category", slug)}>{name}</button>)}
+          </div></fieldset>
+          <fieldset className="chip-filter"><legend>Collection</legend><div className="filter-chips">
+            {options.brands.map(brand => <button type="button" key={brand} className="filter-chip" aria-pressed={filters.brand.toLowerCase() === brand.toLowerCase()} onClick={() => setParams(writeFilters({...filters, brand: filters.brand === brand ? "" : brand, page: 1}))}>{brand}</button>)}
           </div></fieldset>
           <fieldset className="chip-filter"><legend>Size</legend><div className="filter-chips">
             {unique(options.sizes, filters.size).map(value => <button type="button" key={value} className="filter-chip" aria-pressed={filters.size.split(",").includes(value)} onClick={() => toggleFilter("size", value)}>{value}</button>)}

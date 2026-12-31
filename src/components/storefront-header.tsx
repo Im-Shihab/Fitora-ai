@@ -7,7 +7,8 @@ import { NavigationDrawer } from "@/components/navigation-drawer";
 import { CartDrawer } from "@/features/cart/cart-drawer";
 
 const links = [
-  { to: "/fitora", label: "Home" },
+  { to: "/fitora", label: "Women" },
+  { to: "/fitora/men", label: "Men" },
   { to: "/fitora/shop", label: "Shop" },
   { to: "/fitora/categories", label: "Categories" },
   { to: "/fitora/for-you", label: "For you" },

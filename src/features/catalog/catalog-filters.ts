@@ -5,7 +5,7 @@ export const sortOptions = [
   ["newest", "Newest first"], ["price-asc", "Price: low to high"], ["price-desc", "Price: high to low"],
   ["rating", "Highest rated"], ["name", "Name A–Z"],
 ] as const;
-export type Filters = { q: string; category: string; size: string; color: string; min: string; max: string; rating: string; sort: string; inStock: boolean; page: number };
+export type Filters = { q: string; category: string; brand: string; size: string; color: string; min: string; max: string; rating: string; sort: string; inStock: boolean; page: number };
 function amount(value: string) {
   return value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
 }
@@ -15,7 +15,7 @@ export function readFilters(params: URLSearchParams): Filters {
   const rating = get("rating").split(",").filter(value => /^[1-5]$/.test(value)).join(",");
   const sort = get("sort");
   return {
-    q: get("q").slice(0, 120), category: get("category"), size: get("size"), color: get("color"), inStock: get("stock") === "1",
+    q: get("q").slice(0, 120), category: get("category"), brand: get("brand"), size: get("size"), color: get("color"), inStock: get("stock") === "1",
     min: amount(get("min")) === null ? "" : get("min"), max: amount(get("max")) === null ? "" : get("max"),
     rating, sort: sortOptions.some(([key]) => key === sort) ? sort : "newest",
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
@@ -23,7 +23,7 @@ export function readFilters(params: URLSearchParams): Filters {
 }
 export function writeFilters(filters: Filters): URLSearchParams {
   const params = new URLSearchParams();
-  for (const key of ["q","category","size","color","min","max","rating","sort"] as const) {
+  for (const key of ["q","category","brand","size","color","min","max","rating","sort"] as const) {
     if (filters[key] && !(key === "sort" && filters[key] === "newest")) params.set(key, filters[key]);
   }
   if (filters.inStock) params.set("stock", "1");
@@ -48,7 +48,7 @@ export function filterProducts(products: CatalogProduct[], filters: Filters) {
     const available = product.product_variants.some(v => v.stock_confirmed && v.stock > 0);
     const categories = filters.category ? filters.category.split(",") : [];
     const ratings = filters.rating ? filters.rating.split(",").map(Number) : [];
-    return (!q || text.includes(q)) && (!categories.length || categories.includes(product.categories?.slug ?? "")) &&
+    return (!q || text.includes(q)) && (!filters.brand || product.brand.toLowerCase() === filters.brand.toLowerCase()) && (!categories.length || categories.includes(product.categories?.slug ?? "")) &&
       (!ratings.length || (rating !== null && rating >= Math.min(...ratings))) &&
       (!filters.inStock || available) &&
       (!needsVariant || matchingVariants(product, filters).length > 0);
