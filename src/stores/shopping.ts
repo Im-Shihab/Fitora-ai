@@ -13,6 +13,7 @@ export type CartLine = SavedProduct & {
 };
 export type CartAvailability = { id: string; stock: number; price_bdt: number; stock_confirmed?: boolean };
 type ShoppingState = {
+  ownerUid: string | null;
   wishlist: SavedProduct[];
   cart: CartLine[];
   toggleWishlist: (product: SavedProduct) => void;
@@ -22,6 +23,7 @@ type ShoppingState = {
   updateAvailability: (ids: string[], variants: CartAvailability[]) => void;
 };
 export const useShopping = create<ShoppingState>()(persist((set, get) => ({
+  ownerUid: null,
   wishlist: [],
   cart: [],
   toggleWishlist: (product) => set(state => ({
@@ -56,11 +58,12 @@ export const useShopping = create<ShoppingState>()(persist((set, get) => ({
     return cart.every((item, index) => item === state.cart[index]) ? state : { cart };
   }),
 }), {
-  name:"fitora-shopping-v1", version:2,
+  name:"fitora-shopping-v1", version:3,
   migrate:persisted=>{
     const state=persisted as Partial<ShoppingState>;
     return {
       ...state,
+      ownerUid: state.ownerUid ?? null,
       cart:(state.cart??[]).filter(line=>!line.productId.startsWith("demo-product-")&&
         (!line.productId.startsWith("taaga-")||importedVariantIds.has(line.variantId))),
       wishlist:(state.wishlist??[]).filter(item=>!item.productId.startsWith("demo-product-")&&

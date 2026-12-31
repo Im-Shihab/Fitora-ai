@@ -111,6 +111,29 @@ export async function saveVariant(productId: string, input: VariantInput, id?: s
   const { error } = await query.select("id").single();
   if (error) throw new Error(error.message);
 }
+export async function saveVariantStock(productId: string, variantId: string, stock: number) {
+  if (!Number.isInteger(stock) || stock < 0) throw new Error("Stock must be a nonnegative integer.");
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({products: s.products.map(p => p.id === productId ? {...p,
+      product_variants: p.product_variants.map(v => v.id === variantId ? {...v, stock, stock_confirmed: true} : v)} : p)}));
+    return;
+  }
+  const { error } = await db().from("product_variants").update({ stock, stock_confirmed: true })
+    .eq("id", variantId).eq("product_id", productId).select("id").single();
+  if (error) throw new Error(error.message);
+}
+export async function deleteProductImage(productId: string, imageId: string, storagePath: string) {
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({products: s.products.map(p => p.id === productId ?
+      {...p, product_images: p.product_images.filter(i => i.id !== imageId)} : p)}));
+    return;
+  }
+  const { error } = await db().from("product_images").delete().eq("id", imageId).eq("product_id", productId);
+  if (error) throw new Error(error.message);
+  if (!storagePath.startsWith("https://") && !storagePath.startsWith("data:")) {
+    await db().storage.from(productImageBucket).remove([storagePath]);
+  }
+}
 export async function uploadProductImage(productId: string, file: File, sortOrder: number) {
   const extensions: Record<string,string> = {"image/jpeg":"jpg", "image/png":"png", "image/webp":"webp"};
   const extension = extensions[file.type];
@@ -163,6 +186,23 @@ export async function updateOrderStatus(id: string, status: string, previousStat
   const { error } = await db().rpc("fitora_update_order_status", {
     p_order_id: id, p_expected_status: previousStatus, p_next_status: status,
   });
+  if (error) throw new Error(error.message);
+}
+export async function updateOrderTracking(id: string, carrier: string, number: string, url: string) {
+  if (await isDemoCatalog()) throw new Error("Shipment tracking is available for live orders only.");
+  const { error } = await db().rpc("fitora_update_order_tracking", {
+    p_order_id:id, p_carrier:carrier.trim(), p_number:number.trim(), p_url:url.trim()||null,
+  });
+  if (error) throw new Error(error.message);
+}
+export async function markCodOrderPaid(id: string) {
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({orders: s.orders.map(o =>
+      o.id === id && o.payment_method === "cash_on_delivery" && o.status === "delivered"
+        ? {...o, payment_status: "paid"} : o)}));
+    return;
+  }
+  const { error } = await db().rpc("fitora_mark_cod_paid", { p_order_id: id });
   if (error) throw new Error(error.message);
 }
 export async function lowStock(signal: AbortSignal) {

@@ -18,7 +18,7 @@ export type ProductDetail = Omit<CatalogProduct, "product_variants"> & {
   model_path: string | null;
   product_variants: { id: string; sku: string; size: string; color: string; price_bdt: number; stock: number; stock_confirmed: boolean }[];
 };
-export type ProductReview = { id: string; rating: number; body: string | null; created_at: string };
+export type ProductReview = { id: string; rating: number; body: string | null; verified_purchase: boolean; created_at: string };
 export class CatalogConfigurationError extends Error {
   constructor() { super("Supabase is not configured. Add your project URL and publishable key to .env.local."); }
 }
@@ -68,10 +68,21 @@ export async function fetchRelated(categoryId: string, productId: string, signal
 }
 export async function fetchReviews(productId: string, signal: AbortSignal): Promise<ProductReview[]> {
   if (await isDemoCatalog()) return [];
-  const { data, error } = await client().from("product_reviews").select("id,rating,body,created_at")
-    .eq("product_id", productId).order("created_at", { ascending: false }).order("id").abortSignal(signal);
+  const { data, error } = await client().from("product_reviews").select("id,rating,body,verified_purchase,created_at")
+    .eq("product_id", productId).eq("is_approved", true).order("created_at", { ascending: false }).order("id").abortSignal(signal);
   if (error) throw error;
   return data ?? [];
+}
+export async function submitProductReview(productId: string, rating: number, body: string): Promise<void> {
+  if (await isDemoCatalog()) throw new Error("Reviews require a live catalog connection.");
+  const { data: profileId, error: profileError } = await client().rpc("fitora_ensure_profile");
+  if (profileError || !profileId) throw profileError ?? new Error("Sign in to submit a review.");
+  const cleanBody = body.trim().slice(0, 2000) || null;
+  const { error } = await client().from("product_reviews").upsert(
+    { user_id: profileId, product_id: productId, rating, body: cleanBody },
+    { onConflict: "user_id,product_id" },
+  );
+  if (error) throw error;
 }
 export async function fetchCatalog(signal: AbortSignal): Promise<CatalogProduct[]> {
   if (await isDemoCatalog()) return demoCatalog();

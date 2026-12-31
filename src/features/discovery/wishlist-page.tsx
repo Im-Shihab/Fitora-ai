@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/features/auth/auth-context";
 import { useShopping } from "@/stores/shopping";
 import { fetchProductsByIds } from "@/features/catalog/catalog-data";
 import { DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "@/features/catalog/catalog-components";
@@ -9,6 +10,7 @@ import "@/features/catalog/catalog.css";
 import "./discovery.css";
 
 export function WishlistPage() {
+  const { user } = useAuth();
   const { wishlist, toggleWishlist } = useShopping();
   const ids = wishlist.map(item => item.productId).sort();
   const products = useQuery({
@@ -19,7 +21,7 @@ export function WishlistPage() {
   return <div className="discovery-page">
     <div className="page-kicker">Fitora / Saved items</div>
     <h1><Heart size={30} /> Wishlist</h1>
-    <p className="discovery-intro">Your saved styles are stored on this device.</p>
+    <p className="discovery-intro">{user?.emailVerified ? "Your saved styles sync with your Fitora account." : "Your saved styles are stored on this device until you sign in."}</p>
     <div className="discovery-toolbar"><Link to="/fitora/shop">Explore the shop</Link><Link to="/fitora/for-you">For you</Link></div>
     {!wishlist.length ? <EmptyCatalog title="Your wishlist is empty">Save styles from a product page to see them here.</EmptyCatalog> :
       products.isPending ? <ProductSkeletons /> : <>

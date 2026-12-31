@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { getIdTokenResult, sendEmailVerification, signOut } from "firebase/auth";
+import { useState, type ReactNode } from "react";
+import { sendEmailVerification, signOut } from "firebase/auth";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "./auth-context";
+import { useStaffRole } from "./use-staff-role";
 import { firebaseAuth } from "@/lib/firebase";
 
 function AuthLoading() {
@@ -11,6 +13,7 @@ function AuthLoading() {
 
 function VerificationRequired() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function resend() {
@@ -24,7 +27,10 @@ function VerificationRequired() {
       setMessage("Could not send the email right now. Try again in a moment.");
     } finally { setBusy(false); }
   }
-  async function leave() { if (firebaseAuth) await signOut(firebaseAuth); }
+  async function leave() {
+    if (firebaseAuth) await signOut(firebaseAuth);
+    queryClient.clear();
+  }
   return <section className="auth-card" aria-labelledby="verify-title">
     <div className="page-kicker">Email verification</div>
     <h1 id="verify-title">Verify your email</h1>
@@ -47,31 +53,26 @@ export function RequireAuth() {
 }
 
 export function RequireStaff({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  const [checking, setChecking] = useState(true);
-  const [staff, setStaff] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const { role, loading: roleLoading } = useStaffRole();
   const location = useLocation();
-  useEffect(() => {
-    let current = true;
-    if (!user || !user.emailVerified) {
-      setStaff(false);
-      setChecking(false);
-      return () => { current = false; };
-    }
-    setChecking(true);
-    getIdTokenResult(user).then(result => {
-      if (current) setStaff(result.claims.staff === true || result.claims.admin === true);
-    }).catch(() => {
-      if (current) setStaff(false);
-    }).finally(() => { if (current) setChecking(false); });
-    return () => { current = false; };
-  }, [user]);
-  if (loading || checking) return <AuthLoading />;
+  if (authLoading || roleLoading) return <AuthLoading />;
   if (!user) return <Navigate to="/fitora/admin/login" state={{ from: location }} replace />;
   if (!user.emailVerified) return <VerificationRequired />;
-  if (!staff) return <main className="admin-login-page"><section className="login-panel" role="alert">
+  if (!role) return <main className="admin-login-page"><section className="login-panel" role="alert">
     <div className="page-kicker">Management</div><h1>Staff access required</h1>
-    <p>This account is signed in, but it has no staff access. Ask the project administrator to assign a staff or admin claim.</p>
+    <p>This account is signed in, but it has no staff access. Ask the project administrator to assign a staff or admin role.</p>
+    <div className="placeholder-links"><Link to="/fitora">Return to storefront</Link></div>
+  </section></main>;
+  return <>{children}</>;
+}
+
+export function RequireAdminRoles({ roles, children }: { roles: string[]; children: ReactNode }) {
+  const { role, loading } = useStaffRole();
+  if (loading) return <AuthLoading />;
+  if (!role || !roles.includes(role)) return <main className="admin-login-page"><section className="login-panel" role="alert">
+    <div className="page-kicker">Management</div><h1>Role access required</h1>
+    <p>This account does not have permission to open this section.</p>
     <div className="placeholder-links"><Link to="/fitora">Return to storefront</Link></div>
   </section></main>;
   return <>{children}</>;

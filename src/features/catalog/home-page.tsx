@@ -1,18 +1,30 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { CatalogConfigurationError, fetchCategories, fetchCatalog, fetchNewArrivals, type CatalogProduct } from "./catalog-data";
+import { CatalogConfigurationError, fetchCategories, fetchCatalog, type CatalogProduct } from "./catalog-data";
 import { CategoryTile, DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "./catalog-components";
 import "./catalog.css";
 
+function pickArrivals(products: CatalogProduct[], brand: string, limit: number) {
+  return products
+    .filter(product => product.brand === brand)
+    .sort((a, b) =>
+      Number(b.product_variants.some(v => v.stock_confirmed && v.stock > 0)) -
+      Number(a.product_variants.some(v => v.stock_confirmed && v.stock > 0)),
+    )
+    .slice(0, limit);
+}
+
 export function HomePage() {
   const retry = (count: number, error: Error) => !(error instanceof CatalogConfigurationError) && count < 1;
-  const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: ({signal}) => fetchCategories(signal), retry, staleTime: 60_000 });
-  const arrivals = useQuery({ queryKey: ["catalog", "arrivals", "Taaga"], queryFn: ({signal}) => fetchNewArrivals(signal, "Taaga"), retry, staleTime: 60_000 });
-  const menArrivals = useQuery({ queryKey: ["catalog", "arrivals", "Taaga Man"], queryFn: ({signal}) => fetchNewArrivals(signal, "Taaga Man"), retry, staleTime: 60_000 });
-  const catalog = useQuery({ queryKey: ["catalog", "all"], queryFn: ({signal}) => fetchCatalog(signal), retry, staleTime: 60_000 });
+  const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: ({ signal }) => fetchCategories(signal), retry, staleTime: 60_000 });
+  const catalog = useQuery({ queryKey: ["catalog", "all"], queryFn: ({ signal }) => fetchCatalog(signal), retry, staleTime: 60_000 });
+  // Reuse the single cached catalog response instead of firing 3 separate product queries.
+  const arrivals = useMemo(() => pickArrivals(catalog.data ?? [], "Taaga", 8), [catalog.data]);
+  const menArrivals = useMemo(() => pickArrivals(catalog.data ?? [], "Taaga Man", 4), [catalog.data]);
   const categoryOrder = ["coats-and-jackets", "coordinated-sets", "dresses", "maternity", "skirts-and-pants", "tops", "tunics"];
-  const orderedCategories = categories.data ? [...categories.data].filter(category => categoryOrder.includes(category.slug)).sort((a,b) => {
+  const orderedCategories = categories.data ? [...categories.data].filter(category => categoryOrder.includes(category.slug)).sort((a, b) => {
     const rankA = categoryOrder.indexOf(a.slug);
     const rankB = categoryOrder.indexOf(b.slug);
     return (rankA < 0 ? categoryOrder.length : rankA) - (rankB < 0 ? categoryOrder.length : rankB) || a.name.localeCompare(b.name);
@@ -39,26 +51,25 @@ export function HomePage() {
       <div className="catalog-section-heading"><div><div className="page-kicker">Find your feeling</div><h2>Explore the collection</h2></div>
         <Link to="/fitora/shop" className="catalog-text-link">View shop <ArrowRight size={16} /></Link>
       </div>
-      {categories.isPending ? <div className="category-grid category-feature-grid" role="status" aria-label="Loading categories">{Array.from({length:7},(_,i) => <div key={i} className="category-placeholder" />)}</div> :
+      {categories.isPending ? <div className="category-grid category-feature-grid" role="status" aria-label="Loading categories">{Array.from({ length: 7 }, (_, i) => <div key={i} className="category-placeholder" />)}</div> :
        categories.isError ? <DataError error={categories.error} retry={() => void categories.refetch()} /> :
        !categories.data.length ? <EmptyCatalog title="No categories yet">Categories will appear here when the catalog is ready.</EmptyCatalog> :
-       <div className="category-grid category-feature-grid">{orderedCategories.map((category,index) => <CategoryTile key={category.id} category={category} index={index} cover={coverFor(category.slug)} />)}</div>}
+       <div className="category-grid category-feature-grid">{orderedCategories.map((category, index) => <CategoryTile key={category.id} category={category} index={index} cover={coverFor(category.slug)} />)}</div>}
     </section>
     <section className="catalog-section">
       <div className="catalog-section-heading"><div><div className="page-kicker">Just in</div><h2>New arrivals</h2></div>
         <Link to="/fitora/shop" className="catalog-text-link">View all <ArrowRight size={16} /></Link>
       </div>
-      {arrivals.isPending ? <ProductSkeletons count={4} /> :
-       arrivals.isError ? <DataError error={arrivals.error} retry={() => void arrivals.refetch()} /> :
-       !arrivals.data.length ? <EmptyCatalog title="No arrivals yet">New products will appear here as the collection grows.</EmptyCatalog> :
-       <div className="product-grid">{arrivals.data.map(product => <ProductCard key={product.id} product={product} />)}</div>}
+      {catalog.isPending ? <ProductSkeletons count={4} /> :
+       catalog.isError ? <DataError error={catalog.error} retry={() => void catalog.refetch()} /> :
+       !arrivals.length ? <EmptyCatalog title="No arrivals yet">New products will appear here as the collection grows.</EmptyCatalog> :
+       <div className="product-grid">{arrivals.map(product => <ProductCard key={product.id} product={product} />)}</div>}
     </section>
     <section className="catalog-section home-men-edit">
       <div className="home-men-intro"><div><div className="page-kicker">A considered edit</div><h2>For him, too.</h2><p>Modern Taaga Man essentials, chosen for everyday wear and the moments that matter.</p></div>
         <Link to="/fitora/men" className="catalog-text-link">Explore men <ArrowRight size={16} /></Link>
       </div>
-      {menArrivals.isPending ? <ProductSkeletons count={4} /> : menArrivals.isError ? <DataError error={menArrivals.error} retry={() => void menArrivals.refetch()} /> : !menArrivals.data.length ? <EmptyCatalog title="The men’s edit is being prepared">Explore the dedicated men’s collection for new pieces.</EmptyCatalog> : <div className="product-grid">{menArrivals.data.slice(0,4).map(product=><ProductCard key={product.id} product={product} />)}</div>}
+      {catalog.isPending ? <ProductSkeletons count={4} /> : catalog.isError ? <DataError error={catalog.error} retry={() => void catalog.refetch()} /> : !menArrivals.length ? <EmptyCatalog title="The men’s edit is being prepared">Explore the dedicated men’s collection for new pieces.</EmptyCatalog> : <div className="product-grid">{menArrivals.map(product => <ProductCard key={product.id} product={product} />)}</div>}
     </section>
   </div>;
 }
-

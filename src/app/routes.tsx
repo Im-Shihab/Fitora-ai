@@ -5,7 +5,7 @@ import { StorefrontLayout } from "@/layouts/storefront-layout";
 import { AdminLayout } from "@/layouts/admin-layout";
 import { NotFoundPage, PlaceholderPage } from "@/features/shell/placeholder-page";
 import { HomePage } from "@/features/catalog/home-page";
-import { RequireAuth, RequireStaff } from "@/features/auth/auth-guards";
+import { RequireAdminRoles, RequireAuth, RequireStaff } from "@/features/auth/auth-guards";
 import { LoginPage, ResetPasswordPage, SignupPage, StaffLoginPage } from "@/features/auth/auth-pages";
 
 const StyleguidePage = lazy(() => import("@/features/styleguide/styleguide-page").then(module => ({ default: module.StyleguidePage })));
@@ -30,6 +30,7 @@ const OrdersAdminPage = lazy(() => import("@/features/admin/orders-admin").then(
 const OrderAdminDetailPage = lazy(() => import("@/features/admin/orders-admin").then(module => ({ default: module.OrderAdminDetailPage })));
 const CustomerMessagesPage = lazy(() => import("@/features/messages/messages-pages").then(module => ({ default: module.CustomerMessagesPage })));
 const StaffInboxPage = lazy(() => import("@/features/messages/messages-pages").then(module => ({ default: module.StaffInboxPage })));
+const StaffAdminPage = lazy(() => import("@/features/admin/staff-admin").then(module => ({ default: module.StaffAdminPage })));
 
 const storefrontPages = [
   { path: "product/:slug/try-on", title: "3D try-on", description: "Reserved for the teammate’s try-on interface." },
@@ -43,15 +44,15 @@ export function AppRoutes() {
         <Route path="/styleguide" element={<StyleguidePage />} />
         <Route path="/fitora/admin/login" element={<StaffLoginPage />} />
         <Route path="/fitora/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
-          <Route index element={<DashboardPage />} />
-          <Route path="products" element={<ProductsAdminPage />} />
-          <Route path="products/new" element={<ProductEditorPage />} />
-          <Route path="products/:id/edit" element={<ProductEditorPage />} />
-          <Route path="categories" element={<CategoriesAdminPage />} />
-          <Route path="orders" element={<OrdersAdminPage />} />
-          <Route path="orders/:id" element={<OrderAdminDetailPage />} />
-          <Route path="messages" element={<StaffInboxPage />} />
-          <Route path="staff" element={<PlaceholderPage admin title="Staff management unavailable" description="Main-admin account management is not connected." />} />
+          <Route index element={<RequireAdminRoles roles={["super_admin","admin","order_manager"]}><DashboardPage /></RequireAdminRoles>} />
+          <Route path="products" element={<RequireAdminRoles roles={["super_admin","admin","product_manager","inventory_manager"]}><ProductsAdminPage /></RequireAdminRoles>} />
+          <Route path="products/new" element={<RequireAdminRoles roles={["super_admin","admin","product_manager"]}><ProductEditorPage /></RequireAdminRoles>} />
+          <Route path="products/:id/edit" element={<RequireAdminRoles roles={["super_admin","admin","product_manager","inventory_manager"]}><ProductEditorPage /></RequireAdminRoles>} />
+          <Route path="categories" element={<RequireAdminRoles roles={["super_admin","admin","product_manager"]}><CategoriesAdminPage /></RequireAdminRoles>} />
+          <Route path="orders" element={<RequireAdminRoles roles={["super_admin","admin","order_manager"]}><OrdersAdminPage /></RequireAdminRoles>} />
+          <Route path="orders/:id" element={<RequireAdminRoles roles={["super_admin","admin","order_manager"]}><OrderAdminDetailPage /></RequireAdminRoles>} />
+          <Route path="messages" element={<RequireAdminRoles roles={["super_admin","admin","order_manager","customer_support"]}><StaffInboxPage /></RequireAdminRoles>} />
+          <Route path="staff" element={<RequireAdminRoles roles={["super_admin"]}><StaffAdminPage /></RequireAdminRoles>} />
           <Route path="*" element={<NotFoundPage admin />} />
         </Route>
         <Route element={<StorefrontLayout />}>

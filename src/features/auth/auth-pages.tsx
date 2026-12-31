@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { createUserWithEmailAndPassword, getIdTokenResult, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { firebaseAuth } from "@/lib/firebase";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "./auth-context";
 import { syncFitoraClaims } from "./sync-claims";
+import { defaultAdminRouteForRole, resolveStaffRole } from "./use-staff-role";
 import "./auth-pages.css";
 
 type Mode = "login" | "signup" | "reset";
@@ -105,18 +107,16 @@ function AuthForm({ mode, staffOnly = false }: { mode: Mode; staffOnly?: boolean
           return;
         }
         if (!await prepareAccount(credential.user)) return;
-        if (staffOnly) {
-          const token = await getIdTokenResult(credential.user);
-          if (token.claims.staff !== true && token.claims.admin !== true) {
-            await signOut(firebaseAuth);
-            setError("This account is not assigned staff access.");
-            return;
-          }
+        const staffRole = await resolveStaffRole(credential.user);
+        if (staffOnly && !staffRole) {
+          await signOut(firebaseAuth);
+          setError("This account is not assigned staff access.");
+          return;
         }
         const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
         const next = params.get("next") ?? (from?.pathname ? from.pathname + (from.search ?? "") : "");
-        const token = await getIdTokenResult(credential.user);
-        navigate(safeDestination(next, staffOnly || token.claims.staff === true || token.claims.admin === true ? "/fitora/admin" : "/fitora/account"), { replace: true });
+        const fallback = staffOnly || staffRole ? defaultAdminRouteForRole(staffRole) : "/fitora/account";
+        navigate(safeDestination(next, fallback), { replace: true });
       }
     } catch (caught) {
       setError(messageFor(caught));
@@ -138,16 +138,15 @@ function AuthForm({ mode, staffOnly = false }: { mode: Mode; staffOnly?: boolean
       provider.setCustomParameters({ prompt: "select_account" });
       const credential = await signInWithPopup(firebaseAuth, provider);
       if (!await prepareAccount(credential.user)) return;
-      const token = await getIdTokenResult(credential.user);
-      const staff = token.claims.staff === true || token.claims.admin === true;
-      if (staffOnly && !staff) {
+      const staffRole = await resolveStaffRole(credential.user);
+      if (staffOnly && !staffRole) {
         await signOut(firebaseAuth);
         setError("This Google account is not assigned staff access.");
         return;
       }
       const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
       const next = params.get("next") ?? (from?.pathname ? from.pathname + (from.search ?? "") : "");
-      navigate(safeDestination(next, staff ? "/fitora/admin" : "/fitora/account"), { replace: true });
+      navigate(safeDestination(next, staffRole ? defaultAdminRouteForRole(staffRole) : "/fitora/account"), { replace: true });
     } catch (caught) {
       setError(messageFor(caught));
     } finally {
@@ -189,10 +188,15 @@ export function ResetPasswordPage() { return <AuthPage mode="reset" />; }
 export function StaffLoginPage() { return <main className="admin-login-page"><AuthForm mode="login" staffOnly /></main>; }
 export function SignOutButton({ className }: { className?: string }) {
   const [error, setError] = useState("");
+  const queryClient = useQueryClient();
   async function leave() {
     if (!firebaseAuth) return;
-    try { await signOut(firebaseAuth); }
-    catch { setError("Could not sign out. Please try again."); }
+    try {
+      await signOut(firebaseAuth);
+      for (const key of ["auth", "orders", "messages", "admin", "discovery"]) {
+        queryClient.removeQueries({ queryKey: [key] });
+      }
+    } catch { setError("Could not sign out. Please try again."); }
   }
   return <span className={className}>
     <Button variant="outline" size="sm" onClick={leave}>Sign out</Button>

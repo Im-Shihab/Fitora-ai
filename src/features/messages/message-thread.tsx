@@ -4,6 +4,7 @@ import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isDemoCatalog } from "@/features/catalog/catalog-source";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/features/auth/auth-context";
 import { markMessagesRead, messagesForCustomer, sendMessage, subscribeMessages, customerMessages } from "./message-data";
 import { unreadCount, useMessagePreview } from "@/stores/message-preview";
 import "./messages.css";
@@ -12,11 +13,12 @@ export function MessageThread({ reader, customerId, context }: { reader: "custom
   const previewMessages = useMessagePreview(state => state.messages);
   const sendPreview = useMessagePreview(state => state.send);
   const markPreviewRead = useMessagePreview(state => state.markRead);
+  const { user, loading: authLoading } = useAuth();
   const mode = useQuery({queryKey:["catalog","demo-mode"],queryFn:isDemoCatalog,staleTime:Infinity});
   const live = useQuery({
     queryKey:["messages","thread",reader,customerId],
     queryFn:async ({signal}) => reader === "customer" ? customerMessages(signal) : {userId:customerId!,messages:await messagesForCustomer(customerId!,signal)},
-    enabled:mode.isSuccess && !mode.data && !!supabase && (reader === "customer" || !!customerId),
+    enabled:!authLoading && !!user && user.emailVerified && mode.isSuccess && !mode.data && !!supabase && (reader === "customer" || !!customerId),
     retry:1,
   });
   const isLive = mode.isSuccess && !mode.data;

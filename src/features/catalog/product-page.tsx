@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/features/auth/auth-context";
+import { recordProductViewRemote } from "@/features/discovery/discovery-data";
 import { TryOnSection } from "@/features/try-on/try-on-section";
 import { ProductMedia } from "@/features/product-viewer/product-media";
 import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping";
 import { useDiscovery } from "@/stores/discovery";
-import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdt, imageUrl, type ProductDetail } from "./catalog-data";
+import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdt, imageUrl, submitProductReview, type ProductDetail } from "./catalog-data";
 import { DataError, EmptyCatalog, ProductCard, ProductIllustration, ProductSkeletons } from "./catalog-components";
 import "./product-page.css";
 import "./catalog.css";
@@ -42,21 +44,53 @@ function Gallery({ product }: { product: ProductDetail }) {
 }
 
 function Reviews({ productId }: { productId: string }) {
-  const reviews = useQuery({ queryKey: ["catalog", "reviews", productId], queryFn: ({signal}) => fetchReviews(productId, signal), retry, staleTime: 60_000 });
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [rating, setRating] = useState(5);
+  const [body, setBody] = useState("");
+  const [formMessage, setFormMessage] = useState("");
+  const reviews = useQuery({ queryKey: ["catalog", "reviews", productId], queryFn: ({ signal }) => fetchReviews(productId, signal), retry, staleTime: 60_000 });
+  const submit = useMutation({
+    mutationFn: () => submitProductReview(productId, rating, body),
+    onSuccess: () => {
+      setBody("");
+      setFormMessage("Your review has been saved.");
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "reviews", productId] });
+      void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+    },
+    onError: error => setFormMessage(error instanceof Error ? error.message : "Could not save your review."),
+  });
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage("");
+    submit.mutate();
+  }
   const average = reviews.data?.length ? reviews.data.reduce((sum, r) => sum + r.rating, 0) / reviews.data.length : null;
   return <section className="detail-section">
     <div className="detail-section-heading"><div className="page-kicker">Customer feedback</div><h2>Ratings & reviews</h2></div>
+    {user && user.emailVerified ? <form className="review-card mb-6 space-y-3" onSubmit={onSubmit}>
+      <strong>Write or update your review</strong>
+      <label className="block text-sm">Rating{" "}
+        <select value={rating} onChange={event => setRating(Number(event.target.value))}>
+          {[5, 4, 3, 2, 1].map(value => <option key={value} value={value}>{value} star{value === 1 ? "" : "s"}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">Comment (optional)
+        <textarea className="mt-1 w-full rounded-md border border-border bg-transparent p-2" rows={3} maxLength={2000} value={body} onChange={event => setBody(event.target.value)} placeholder="Share fit, fabric, or quality feedback…" />
+      </label>
+      <Button type="submit" size="sm" disabled={submit.isPending}>{submit.isPending ? "Saving…" : "Save review"}</Button>
+      {formMessage && <p className="review-note" role="status">{formMessage}</p>}
+    </form> : <p className="review-note mb-6"><Link to="/fitora/login">Sign in</Link> with a verified account to leave a review.</p>}
     {reviews.isPending ? <Skeleton className="h-24 w-full" /> :
      reviews.isError ? <DataError error={reviews.error} retry={() => void reviews.refetch()} /> :
      !reviews.data.length ? <EmptyCatalog title="No reviews yet">Customer reviews will appear here when available.</EmptyCatalog> :
      <>
        <div className="review-summary"><Star size={20} fill="currentColor" /> <strong>{average?.toFixed(1)}</strong> / 5 · {reviews.data.length} reviews</div>
-       <p className="review-note">Purchase verification is unavailable for these reviews.</p>
        <div className="review-list">{reviews.data.map(review => <article key={review.id} className="review-card">
          <div className="review-stars" aria-label={`${review.rating} out of 5 stars`}>
-           {Array.from({length:5},(_,i) => <Star key={i} size={15} fill={i < review.rating ? "currentColor" : "none"} />)}
+           {Array.from({ length: 5 }, (_, i) => <Star key={i} size={15} fill={i < review.rating ? "currentColor" : "none"} />)}
          </div>
-         <strong>Customer review</strong>
+         <strong>{review.verified_purchase ? "Verified purchase" : "Customer review"}</strong>
          {review.body && <p>{review.body}</p>}
        </article>)}</div>
      </>}
@@ -96,8 +130,14 @@ function ProductContent({ product }: { product: ProductDetail }) {
   const [variantId, setVariantId] = useState(initial?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const variant = variants.find(v => v.id === variantId);
+  const { user } = useAuth();
   const recordView = useDiscovery(state => state.recordView);
-  useEffect(() => { recordView(product.id, variant?.color); }, [recordView, product.id, variant?.color]);
+  useEffect(() => {
+    recordView(product.id, variant?.color);
+  }, [recordView, product.id, variant?.color]);
+  useEffect(() => {
+    if (user?.emailVerified) void recordProductViewRemote(product.id).catch(() => undefined);
+  }, [user?.uid, user?.emailVerified, product.id]);
   const colors = [...new Set(variants.map(v => v.color))];
   const sizes = [...new Set(variants.map(v => v.size))].sort(compareSizes);
   const { wishlist, toggleWishlist, addCart } = useShopping();
@@ -162,7 +202,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
           </Button>
         </div>
         <Link className="catalog-text-link" to={`/fitora/account/messages?product=${encodeURIComponent(product.id)}`}>Ask about this product</Link>
-        <p className="local-shopping-note">Cart and wishlist are saved on this device.</p>
+        <p className="local-shopping-note">{user?.emailVerified ? "Cart and wishlist sync with your Fitora account." : "Cart and wishlist are saved on this device until you sign in."}</p>
         <TryOnSection productId={product.id} color={variant?.color ?? ""} />
         {Object.keys(product.attributes).length > 0 && <section className="product-source-specs" aria-label="Product specifications">
           <h2>Product details {product.specs_verified ? "· Verified" : "· Listing data"}</h2>

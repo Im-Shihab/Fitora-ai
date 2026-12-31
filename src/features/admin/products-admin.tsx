@@ -8,18 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBdt, imageUrl } from "@/features/catalog/catalog-data";
 import type { Tables } from "@/lib/database.types";
-import { adminCategories, adminProduct, adminProducts, archiveProduct, saveProduct, saveVariant, slugify, uploadProductImage, type AdminCategory, type AdminProduct } from "./admin-data";
+import { useStaffRole } from "@/features/auth/use-staff-role";
+import { adminCategories, adminProduct, adminProducts, archiveProduct, deleteProductImage, saveProduct, saveVariant, saveVariantStock, slugify, uploadProductImage, type AdminCategory, type AdminProduct } from "./admin-data";
 import { AdminEmpty, AdminHeading, AdminState, useAdminRefresh } from "./admin-ui";
 
 export function ProductsAdminPage() {
+  const { role } = useStaffRole();
+  const canManageCatalog = role !== "inventory_manager";
   const products = useQuery({queryKey:["admin","products"], queryFn:({signal}) => adminProducts(signal)});
   const [search, setSearch] = useState("");
   const refresh = useAdminRefresh();
   const archive = useMutation({mutationFn:({id,active}:{id:string;active:boolean}) => archiveProduct(id,active), onSuccess:refresh});
   const filtered = products.data?.filter(p => (p.name + " " + p.slug).toLowerCase().includes(search.toLowerCase())) ?? [];
   return <div className="admin-page">
-    <AdminHeading title="Products" description="Manage product details, variants and availability."
-      action={<Button asChild><Link to="/fitora/admin/products/new">Add product</Link></Button>} />
+    <AdminHeading title="Products" description={canManageCatalog ? "Manage product details, variants and availability." : "Confirm and update stock quantities."}
+      action={canManageCatalog ? <Button asChild><Link to="/fitora/admin/products/new">Add product</Link></Button> : undefined} />
     <Input className="admin-search" type="search" placeholder="Search products" aria-label="Search products" value={search} onChange={e => setSearch(e.target.value)} />
     {archive.error && <AdminState error={archive.error} />}
     <AdminState loading={products.isPending} error={products.error} retry={() => void products.refetch()}>
@@ -29,8 +32,8 @@ export function ProductsAdminPage() {
             <td>{p.categories?.name ?? "—"}</td><td>{p.product_variants.length}</td><td>{p.product_variants.reduce((s,v) => s+v.stock,0)}</td>
             <td>{!p.product_variants.length ? "No variants" : p.product_variants.every(v=>v.stock_confirmed) ? "Confirmed" : "Needs confirmation"}</td>
             <td>{p.is_active ? "Active" : "Archived"}</td><td><div className="admin-actions">
-              <Button asChild size="sm" variant="outline"><Link to={`/fitora/admin/products/${p.id}/edit`}>Edit</Link></Button>
-              <Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => archive.mutate({id:p.id,active:!p.is_active})}>{p.is_active ? "Archive" : "Restore"}</Button>
+              <Button asChild size="sm" variant="outline"><Link to={`/fitora/admin/products/${p.id}/edit`}>{canManageCatalog ? "Edit" : "Manage stock"}</Link></Button>
+              {canManageCatalog && <Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => archive.mutate({id:p.id,active:!p.is_active})}>{p.is_active ? "Archive" : "Restore"}</Button>}
             </div></td></tr>)}</tbody></table></div>}
     </AdminState>
   </div>;
@@ -77,33 +80,40 @@ const variantSchema = z.object({
   stock:z.number().int().min(0,"Stock must be a nonnegative integer."),
 });
 type VariantForm = z.infer<typeof variantSchema>;
-function VariantEditor({productId, variant, done}:{productId:string; variant?:Tables<"product_variants">; done:()=>void}) {
+function VariantEditor({productId, variant, stockOnly = false, done}:{productId:string; variant?:Tables<"product_variants">; stockOnly?: boolean; done:()=>void}) {
   const refresh = useAdminRefresh();
   const form = useForm<VariantForm>({resolver:zodResolver(variantSchema), defaultValues:variant ?? {sku:"",size:"",color:"",price_bdt:0,stock:0}});
-  const save = useMutation({mutationFn:(value:VariantForm) => saveVariant(productId,value,variant?.id), onSuccess:() => {refresh();done();}});
+  const save = useMutation({
+    mutationFn:(value:VariantForm) => stockOnly && variant
+      ? saveVariantStock(productId, variant.id, value.stock)
+      : saveVariant(productId, value, variant?.id),
+    onSuccess:() => {refresh();done();},
+  });
   return <form className="admin-form admin-panel" onSubmit={form.handleSubmit(value => save.mutate(value))}>
-    <h3>{variant ? "Edit variant" : "Add variant"}</h3>
+    <h3>{stockOnly ? `Update stock · ${variant?.sku}` : variant ? "Edit variant" : "Add variant"}</h3>
     <p className="admin-note">Saving confirms this exact stock quantity. Enter 0 when the variant is confirmed out of stock.</p>
     <div className="admin-field-grid">
-      <label>SKU<Input {...form.register("sku")} /></label><label>Size<Input {...form.register("size")} /></label>
-      <label>Color<Input {...form.register("color")} /></label>
-      <label>Price (BDT)<Input type="number" min="0" step="0.01" {...form.register("price_bdt",{valueAsNumber:true})} /></label>
+      {!stockOnly && <>
+        <label>SKU<Input {...form.register("sku")} /></label><label>Size<Input {...form.register("size")} /></label>
+        <label>Color<Input {...form.register("color")} /></label>
+        <label>Price (BDT)<Input type="number" min="0" step="0.01" {...form.register("price_bdt",{valueAsNumber:true})} /></label>
+      </>}
       <label>Stock<Input type="number" min="0" step="1" {...form.register("stock",{valueAsNumber:true})} /></label>
     </div>
     {Object.values(form.formState.errors).map((e,i) => <p key={i} className="admin-error" role="alert">{e.message}</p>)}
     {save.error && <p className="admin-error" role="alert">{save.error.message}</p>}
-    <div className="admin-actions"><Button type="submit" disabled={save.isPending}>Save variant</Button><Button variant="outline" onClick={done}>Cancel</Button></div>
+    <div className="admin-actions"><Button type="submit" disabled={save.isPending}>{stockOnly ? "Confirm stock" : "Save variant"}</Button><Button variant="outline" onClick={done}>Cancel</Button></div>
   </form>;
 }
-function VariantManager({ product }: { product: AdminProduct }) {
+function VariantManager({ product, stockOnly = false }: { product: AdminProduct; stockOnly?: boolean }) {
   const [editing,setEditing] = useState<string | null>(null);
-  return <section className="admin-section"><div className="admin-section-head"><h2>Variants & stock</h2><Button size="sm" onClick={() => setEditing("new")}>Add variant</Button></div>
-    {editing && <VariantEditor key={editing} productId={product.id} variant={product.product_variants.find(v => v.id === editing)} done={() => setEditing(null)} />}
+  return <section className="admin-section"><div className="admin-section-head"><h2>Variants & stock</h2>{!stockOnly && <Button size="sm" onClick={() => setEditing("new")}>Add variant</Button>}</div>
+    {editing && <VariantEditor key={editing} productId={product.id} stockOnly={stockOnly} variant={product.product_variants.find(v => v.id === editing)} done={() => setEditing(null)} />}
     {!product.product_variants.length ? <AdminEmpty>No variants yet.</AdminEmpty> :
       <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>SKU</th><th>Size / color</th><th>Price</th><th>Stock</th><th>Confirmation</th><th></th></tr></thead>
         <tbody>{product.product_variants.map(v => <tr key={v.id}><td>{v.sku}</td><td>{v.size} / {v.color}</td><td>{formatBdt(v.price_bdt)}</td><td>{v.stock}</td>
           <td>{v.stock_confirmed ? "Confirmed" : "Needs confirmation"}</td>
-          <td><Button size="sm" variant="outline" onClick={() => setEditing(v.id)}>Edit</Button></td></tr>)}</tbody></table></div>}
+          <td><Button size="sm" variant="outline" onClick={() => setEditing(v.id)}>{stockOnly ? "Update stock" : "Edit"}</Button></td></tr>)}</tbody></table></div>}
   </section>;
 }
 function ImageManager({product}:{product:AdminProduct}) {
@@ -115,29 +125,39 @@ function ImageManager({product}:{product:AdminProduct}) {
     const next = Math.max(-1,...product.product_images.map(i => i.sort_order)) + 1;
     return uploadProductImage(product.id,file,next);
   }, onSuccess:() => {setFile(null);setInputKey(k => k+1);refresh();}});
+  const remove = useMutation({
+    mutationFn: (image: Tables<"product_images">) => deleteProductImage(product.id, image.id, image.storage_path),
+    onSuccess: refresh,
+  });
   return <section className="admin-section"><h2>Product images</h2><p>JPEG, PNG or WebP, up to 5 MB.</p>
     <div className="admin-image-list">{[...product.product_images].sort((a,b) => a.sort_order-b.sort_order).map(i =>
-      <img key={i.id} src={imageUrl(i.storage_path)} alt={i.alt_text ?? product.name} />)}</div>
+      <div key={i.id} className="space-y-1">
+        <img src={imageUrl(i.storage_path)} alt={i.alt_text ?? product.name} />
+        <Button type="button" size="sm" variant="outline" disabled={remove.isPending} onClick={() => remove.mutate(i)}>Remove</Button>
+      </div>)}</div>
     <form className="admin-actions" onSubmit={e => {e.preventDefault();upload.mutate();}}>
       <input key={inputKey} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose product image" onChange={e => setFile(e.target.files?.[0] ?? null)} />
       <Button type="submit" disabled={!file || upload.isPending}>Upload image</Button>
     </form>
     {upload.error && <p className="admin-error" role="alert">{upload.error.message}</p>}
+    {remove.error && <p className="admin-error" role="alert">{remove.error.message}</p>}
     {upload.isSuccess && <p className="admin-note" role="status">Image uploaded.</p>}
   </section>;
 }
 export function ProductEditorPage() {
   const {id} = useParams();
-  const categories = useQuery({queryKey:["admin","categories"], queryFn:({signal}) => adminCategories(signal)});
+  const { role } = useStaffRole();
+  const stockOnly = role === "inventory_manager";
+  const categories = useQuery({queryKey:["admin","categories"], queryFn:({signal}) => adminCategories(signal), enabled: !stockOnly});
   const product = useQuery({queryKey:["admin","product",id], queryFn:({signal}) => adminProduct(id!,signal), enabled:!!id});
   return <div className="admin-page">
-    <AdminHeading title={id ? "Edit product" : "Add product"} description="Save product details, add variants and images, then activate the product."
+    <AdminHeading title={stockOnly ? "Manage stock" : id ? "Edit product" : "Add product"} description={stockOnly ? "Confirm and update stock counts for this product’s variants." : "Save product details, add variants and images, then activate the product."}
       action={<Button asChild variant="outline"><Link to="/fitora/admin/products">Back to products</Link></Button>} />
-    <AdminState loading={categories.isPending || (!!id && product.isPending)} error={categories.error || (id ? product.error : null)}
-      retry={() => {void categories.refetch();if(id) void product.refetch();}}>
+    <AdminState loading={(!stockOnly && categories.isPending) || (!!id && product.isPending)} error={(!stockOnly ? categories.error : null) || (id ? product.error : null)}
+      retry={() => {if(!stockOnly) void categories.refetch();if(id) void product.refetch();}}>
       {id && !product.data ? <AdminEmpty>Product not found.</AdminEmpty> : <>
-        <ProductFormPanel key={id ?? "new"} product={product.data ?? undefined} categories={categories.data ?? []} />
-        {product.data && <><VariantManager product={product.data} /><ImageManager product={product.data} /></>}
+        {!stockOnly && <ProductFormPanel key={id ?? "new"} product={product.data ?? undefined} categories={categories.data ?? []} />}
+        {product.data && <><VariantManager product={product.data} stockOnly={stockOnly} />{!stockOnly && <ImageManager product={product.data} />}</>}
       </>}
     </AdminState>
   </div>;

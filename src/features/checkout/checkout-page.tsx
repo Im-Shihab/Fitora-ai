@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchDeliveryZones, placeCodOrder, previewZones } from "./checkout-data";
 import { isDemoCatalog } from "@/features/catalog/catalog-source";
 import { useDemoStore } from "@/features/catalog/demo-store";
+import { useAuth } from "@/features/auth/auth-context";
 import "./checkout.css";
 
 const schema = z.object({
@@ -31,6 +32,7 @@ type CheckoutForm = z.infer<typeof schema>;
 export function CheckoutPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user, loading: authLoading } = useAuth();
   const cart = useShopping(state => state.cart);
   const availability = useCartAvailability();
   const [review, setReview] = useState<CheckoutForm | null>(null);
@@ -38,11 +40,21 @@ export function CheckoutPage() {
   const [placingOrder, setPlacingOrder] = useState(false);
   const placingRef = useRef(false);
   const requestId = useRef(crypto.randomUUID());
+  const onlineRequestId = useRef(crypto.randomUUID());
   const mode = useQuery({ queryKey: ["catalog", "demo-mode"], queryFn: isDemoCatalog, staleTime: Infinity });
   const demo = mode.data === true;
   const rates = useQuery({
     queryKey: ["checkout", "delivery-zones"], queryFn: ({signal}) => fetchDeliveryZones(signal),
     enabled: !!supabase && mode.isSuccess && !demo, retry: 1, staleTime: 60_000,
+  });
+  const paymentReady = useQuery({
+    queryKey:["checkout","online-payment-ready"],
+    queryFn:async()=>{
+      if(!supabase) return false;
+      const {data,error}=await supabase.functions.invoke("fitora-payment?mode=ready",{method:"GET"});
+      if(error) return false;
+      return data?.ready===true;
+    },enabled:!!supabase&&mode.isSuccess&&!demo,retry:false,staleTime:60_000,
   });
   const zones = demo ? previewZones : rates.data ?? [];
   const { register, handleSubmit, watch, formState: { errors } } = useForm<CheckoutForm>({
@@ -54,15 +66,28 @@ export function CheckoutPage() {
   const zone = zones.find(z => z.code === (review?.zone ?? selectedZone));
   const blocked = availability.failed || cart.some(item => item.stock < item.quantity || item.stock < 1);
   async function placeOrder() {
-    if (placingRef.current || !review || !zone || review.payment !== "cash_on_delivery" || blocked) return;
+    if (placingRef.current || !review || !zone || blocked) return;
     placingRef.current = true;
     setPlacingOrder(true);
     setOrderError("");
     try {
-      const id = demo ? useDemoStore.getState().placeOrder(cart, {
-        recipient_name: review.recipient, phone: review.phone, address_line: review.address,
-        city: review.city, district: review.district, delivery_zone: review.zone,
-      }, zone.fee_bdt) : await placeCodOrder({...review, cart}, requestId.current);
+      const address = {recipient_name:review.recipient,phone:review.phone,address_line:review.address,
+        city:review.city,district:review.district,delivery_zone:review.zone};
+      if (review.payment === "online") {
+        if (demo || !supabase) throw new Error("Online payment is available for live checkout only.");
+        const {data,error}=await supabase.functions.invoke("fitora-payment",{body:{
+          requestId:onlineRequestId.current,shippingAddress:address,deliveryZone:review.zone,
+          items:cart.map(item=>({variant_id:item.variantId,quantity:item.quantity})),customerEmail:user?.email,
+        }});
+        if (error) throw new Error(error.message || "Payment checkout could not start.");
+        const gatewayUrl=typeof data?.gatewayUrl==="string"?new URL(data.gatewayUrl):null;
+        if (!gatewayUrl || gatewayUrl.protocol!=="https:" || !["sandbox.sslcommerz.com","securepay.sslcommerz.com"].includes(gatewayUrl.hostname))
+          throw new Error(typeof data?.error==="string"?data.error:"Payment provider returned an invalid checkout URL.");
+        window.location.assign(gatewayUrl.href);
+        return;
+      }
+      const id = demo ? useDemoStore.getState().placeOrder(cart,address,zone.fee_bdt)
+        : await placeCodOrder({...review, cart}, requestId.current);
       useShopping.setState({cart: []});
       void queryClient.invalidateQueries({queryKey: ["catalog"]});
       void queryClient.invalidateQueries({queryKey: ["admin"]});
@@ -80,6 +105,17 @@ export function CheckoutPage() {
     <EmptyCatalog title="Your cart is empty">Add a product before continuing to checkout.</EmptyCatalog>
     <Button asChild variant="outline"><Link to="/fitora/shop">Explore the shop</Link></Button>
   </div>;
+  if (!demo && !authLoading && (!user || !user.emailVerified)) return <div className="checkout-page">
+    <Link className="checkout-back" to="/fitora/cart"><ArrowLeft size={16} /> Back to cart</Link>
+    <div className="page-kicker">Fitora / Checkout</div><h1>Checkout</h1>
+    <div className="checkout-panel">
+      <h2>{!user ? "Sign in to place your order" : "Verify your email to continue"}</h2>
+      <p className="checkout-notice">{!user
+        ? "Sign in with a verified Fitora account so your order, inventory reservation, and tracking details stay securely tied to your profile. Your bag is preserved."
+        : `Open the verification link sent to ${user.email}, then return to checkout.`}</p>
+      <Button asChild><Link to={`/fitora/login?next=${encodeURIComponent("/fitora/checkout")}`}>{!user ? "Sign in to continue" : "Go to sign in"}</Link></Button>
+    </div>
+  </div>;
   return <div className="checkout-page">
     <Link className="checkout-back" to="/fitora/cart"><ArrowLeft size={16} /> Back to cart</Link>
     <div className="page-kicker">Fitora / Checkout</div><h1>{review ? "Review order" : "Checkout"}</h1>
@@ -90,12 +126,16 @@ export function CheckoutPage() {
           <p>{review.recipient} · {review.phone}</p>
           <p>{review.address}, {review.city}{review.district && ", " + review.district}</p>
           <p>{zone?.label ?? "Delivery zone unavailable"}</p>
-          <h2>Payment</h2><p>{review.payment === "cash_on_delivery" ? "Cash on delivery" : "Online payment · unavailable"}</p>
+          <h2>Payment</h2><p>{review.payment === "cash_on_delivery" ? "Cash on delivery" : "Online payment via SSLCOMMERZ"}</p>
           {review.payment === "cash_on_delivery" && (demo || (supabase && rates.data?.length)) ?
             <><p className="checkout-notice">{demo ? "Local demo only. Use sample details. No real payment or shipment will occur." : "Order totals, stock, and delivery are rechecked securely when you place the order."}</p>
               <Button onClick={placeOrder} disabled={blocked || placingOrder}>{placingOrder ? "Placing order…" : demo ? "Place demo order" : "Place order"}</Button></> :
+            review.payment === "online" && !demo && supabase && rates.data?.length && paymentReady.data ? <>
+              <p className="checkout-notice">Fitora confirms payment only after validating the provider transaction on the server.</p>
+              <Button onClick={placeOrder} disabled={blocked || placingOrder}>{placingOrder ? "Connecting to payment…" : "Continue to secure payment"}</Button>
+            </> :
             <div className="checkout-notice" role="status">
-              {review.payment === "online" ? "Online payment is not connected." : "Order submission is not connected."} No order has been placed.
+              {review.payment === "online" ? "Online checkout is paused until the gateway service and merchant secrets are configured." : "Order submission is not connected."} No order has been placed.
             </div>}
           {orderError && <p className="checkout-error" role="alert">{orderError}</p>}
           <Button variant="outline" onClick={() => setReview(null)}>Edit details</Button>
@@ -113,8 +153,8 @@ export function CheckoutPage() {
           </select>{error(errors.zone?.message)}</label>
           <fieldset><legend>Payment method</legend>
             <label className="payment-choice"><input type="radio" value="cash_on_delivery" {...register("payment")} /> Cash on delivery</label>
-            <label className="payment-choice"><input type="radio" value="online" {...register("payment")} /> Online payment (not available yet)</label>
-            <p className="checkout-notice">{demo ? "Cash on delivery creates a local demo order. Online payment is unavailable." : rates.isError ? "Live delivery rates are unavailable. Checkout is paused." : "Cash on delivery is available after live delivery rates load. Online payment is unavailable."}</p>
+            <label className="payment-choice"><input type="radio" value="online" {...register("payment")} disabled={demo||!supabase||rates.isError||!paymentReady.data} /> Online payment · SSLCOMMERZ{demo?" (live checkout only)":!paymentReady.data?" (setup pending)":""}</label>
+            <p className="checkout-notice">{demo ? "Cash on delivery creates a local demo order. Online payment is available only for live orders." : rates.isError ? "Live delivery rates are unavailable. Checkout is paused." : "Online payment is validated with the gateway before an order is marked paid."}</p>
           </fieldset>
           <Button type="submit" disabled={blocked}>Review order <ArrowRight size={16} /></Button>
         </form>}

@@ -294,6 +294,11 @@ export type Database = {
           shipping_bdt: number;
           payment_method: string;
           payment_status: string;
+          tracking_carrier: string | null;
+          tracking_number: string | null;
+          tracking_url: string | null;
+          payment_transaction_id: string | null;
+          paid_at: string | null;
           client_request_id: string | null;
           total_bdt: number;
           created_at: string;
@@ -307,6 +312,11 @@ export type Database = {
           shipping_bdt?: number;
           payment_method?: string;
           payment_status?: string;
+          tracking_carrier?: string | null;
+          tracking_number?: string | null;
+          tracking_url?: string | null;
+          payment_transaction_id?: string | null;
+          paid_at?: string | null;
           client_request_id?: string | null;
           total_bdt?: never;
           created_at?: string;
@@ -320,6 +330,11 @@ export type Database = {
           shipping_bdt?: number;
           payment_method?: string;
           payment_status?: string;
+          tracking_carrier?: string | null;
+          tracking_number?: string | null;
+          tracking_url?: string | null;
+          payment_transaction_id?: string | null;
+          paid_at?: string | null;
           client_request_id?: string | null;
           total_bdt?: never;
           created_at?: string;
@@ -374,6 +389,8 @@ export type Database = {
           product_id: string;
           rating: number;
           body: string | null;
+          is_approved: boolean;
+          verified_purchase: boolean;
           created_at: string;
         };
         Insert: {
@@ -382,6 +399,8 @@ export type Database = {
           product_id: string;
           rating: number;
           body?: string | null;
+          is_approved?: boolean;
+          verified_purchase?: boolean;
           created_at?: string;
         };
         Update: {
@@ -390,11 +409,57 @@ export type Database = {
           product_id?: string;
           rating?: number;
           body?: string | null;
+          is_approved?: boolean;
+          verified_purchase?: boolean;
           created_at?: string;
         };
         Relationships: [
           { foreignKeyName: "product_reviews_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
           { foreignKeyName: "product_reviews_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+        ];
+      };
+      inventory_movements: {
+        Row: {
+          id: string;
+          variant_id: string;
+          product_id: string;
+          order_id: string | null;
+          actor_id: string | null;
+          delta: number;
+          previous_stock: number;
+          new_stock: number;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          variant_id: string;
+          product_id: string;
+          order_id?: string | null;
+          actor_id?: string | null;
+          delta: number;
+          previous_stock: number;
+          new_stock: number;
+          reason: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          variant_id?: string;
+          product_id?: string;
+          order_id?: string | null;
+          actor_id?: string | null;
+          delta?: number;
+          previous_stock?: number;
+          new_stock?: number;
+          reason?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "inventory_movements_variant_id_fkey"; columns: ["variant_id"]; isOneToOne: false; referencedRelation: "product_variants"; referencedColumns: ["id"] },
+          { foreignKeyName: "inventory_movements_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+          { foreignKeyName: "inventory_movements_order_id_fkey"; columns: ["order_id"]; isOneToOne: false; referencedRelation: "orders"; referencedColumns: ["id"] },
+          { foreignKeyName: "inventory_movements_actor_id_fkey"; columns: ["actor_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
       };
       product_views: {
@@ -474,6 +539,11 @@ export type Database = {
         Args: { p_shipping_address: Json; p_delivery_zone: string; p_items: Json };
         Returns: string;
       };
+      fitora_create_online_order_once: { Args: { p_request_id: string; p_shipping_address: Json; p_delivery_zone: string; p_items: Json }; Returns: string };
+      fitora_my_staff_role: { Args: Record<PropertyKey, never>; Returns: string | null };
+      fitora_list_staff_profiles: { Args: Record<PropertyKey, never>; Returns: { user_id: string; firebase_uid: string; full_name: string | null; role: string }[] };
+      fitora_assign_staff_role: { Args: { p_firebase_uid: string; p_role: string }; Returns: undefined };
+      fitora_update_order_tracking: { Args: { p_order_id: string; p_carrier: string; p_number: string; p_url: string | null }; Returns: undefined };
       fitora_mark_messages_read: {
         Args: { p_customer_id: string };
         Returns: number;
@@ -486,6 +556,8 @@ export type Database = {
         Args: { p_request_id: string; p_shipping_address: Json; p_delivery_zone: string; p_items: Json };
         Returns: string;
       };
+      fitora_cancel_own_order: { Args: { p_order_id: string }; Returns: string };
+      fitora_mark_cod_paid: { Args: { p_order_id: string }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
