@@ -1,0 +1,3 @@
+{
+  "functions": [{ "source": "functions", "codebase": "fitora", "runtime": "nodejs22" }]
+}

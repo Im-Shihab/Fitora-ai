@@ -1,42 +1,67 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
 import { unreadCount, useMessagePreview } from "@/stores/message-preview";
+import { isDemoCatalog } from "@/features/catalog/catalog-source";
+import { supabase } from "@/lib/supabase";
 import { AdminHeading } from "@/features/admin/admin-ui";
 import { MessageThread } from "./message-thread";
+import { customerMessages, staffMessages } from "./message-data";
 import "./messages.css";
 
 export function CustomerMessagesPage() {
-  const unread = useMessagePreview(state => unreadCount(state.messages, "customer"));
+  const [params]=useSearchParams();
+  const context={productId:params.get("product")||undefined,orderId:params.get("order")||undefined};
+  const preview=useMessagePreview(state=>state.messages);
+  const mode=useQuery({queryKey:["catalog","demo-mode"],queryFn:isDemoCatalog,staleTime:Infinity});
+  const live=useQuery({queryKey:["messages","customer"],queryFn:({signal})=>customerMessages(signal),enabled:mode.isSuccess&&!mode.data&&!!supabase});
+  const unread=mode.data?unreadCount(preview,"customer"):(live.data?.messages.filter(m=>m.sender_kind==="staff"&&!m.customer_read_at).length??0);
   return <div className="messages-page">
     <div className="page-kicker">Fitora / Account</div>
     <h1>Messages</h1>
     <p className="messages-intro">Conversation with Fitora staff {unread > 0 && <span className="message-count">{unread} unread</span>}</p>
-    <p className="message-preview-note">Local preview only. Messages stay in this tab and reset on reload.</p>
-    <MessageThread reader="customer" />
+    {mode.data&&<p className="message-preview-note">Local demo preview. Messages reset when the demo data is cleared.</p>}
+    {!mode.data&&live.isError&&<p className="message-error" role="alert">Message service is unavailable. Please try again.</p>}
+    <MessageThread reader="customer" context={context} />
     <Link className="profile-orders-link" to="/fitora/account">Back to profile</Link>
   </div>;
 }
 
 export function StaffInboxPage() {
-  const messages = useMessagePreview(state => state.messages);
-  const unread = unreadCount(messages, "staff");
-  const [selected, setSelected] = useState(false);
-  const last = messages[messages.length - 1];
+  const messages=useMessagePreview(state=>state.messages);
+  const mode=useQuery({queryKey:["catalog","demo-mode"],queryFn:isDemoCatalog,staleTime:Infinity});
+  const live=useQuery({queryKey:["messages","staff-inbox"],queryFn:({signal})=>staffMessages(signal),enabled:mode.isSuccess&&!mode.data&&!!supabase});
+  const [selected,setSelected]=useState("");
+  const threads=useMemo(()=>{
+    const map=new Map<string,{last:(typeof live.data extends (infer T)[]|undefined?T:never);unread:number}>();
+    for(const message of live.data??[]) {
+      const found=map.get(message.user_id);
+      map.set(message.user_id,{last:!found||message.created_at>found.last.created_at?message:found.last,
+        unread:(found?.unread??0)+(message.sender_kind==="customer"&&!message.staff_read_at?1:0)});
+    }
+    return [...map.entries()].sort((a,b)=>b[1].last.created_at.localeCompare(a[1].last.created_at));
+  },[live.data]);
+  const unread=mode.data?unreadCount(messages,"staff"):threads.reduce((n,[,t])=>n+t.unread,0);
+  const last=messages[messages.length-1];
   return <div className="messages-page staff-inbox">
     <AdminHeading title="Staff inbox" description="Review customer conversations and reply." />
-    <p className="message-preview-note">Local preview only. Messages stay in this tab and reset on reload.</p>
+    {mode.data&&<p className="message-preview-note">Local demo preview. Messages reset when the demo data is cleared.</p>}
+    {!mode.data&&live.isError&&<p className="message-error" role="alert">Inbox could not be loaded. Check your staff access.</p>}
     <div className="inbox-layout">
       <aside className="inbox-list" aria-label="Conversations">
         <h2>Conversations {unread > 0 && <span className="message-count">{unread}</span>}</h2>
-        {!last ? <p className="message-empty">No conversations yet.</p> :
-          <button className="inbox-entry" aria-pressed={selected} onClick={() => setSelected(true)}>
+        {!mode.data ? threads.length===0?<p className="message-empty">No conversations yet.</p>:threads.map(([customerId,thread])=><button key={customerId} className="inbox-entry" aria-pressed={selected===customerId} onClick={()=>setSelected(customerId)}>
+          <MessageCircle size={19}/><span><strong>Customer · {customerId.slice(0,8)}</strong><small>{thread.last.body}</small></span>
+          {thread.unread>0&&<span className="message-count" aria-label={thread.unread+" unread"}>{thread.unread}</span>}
+        </button>) : !last ? <p className="message-empty">No conversations yet.</p> :
+          <button className="inbox-entry" aria-pressed={selected==="preview"} onClick={() => setSelected("preview")}>
             <MessageCircle size={19}/>
             <span><strong>Customer preview</strong><small>{last.body}</small></span>
             {unread > 0 && <span className="message-count" aria-label={unread + " unread"}>{unread}</span>}
           </button>}
       </aside>
-      {selected && last ? <MessageThread reader="staff" /> :
+      {mode.data&&selected&&last ? <MessageThread reader="staff" /> : !mode.data&&selected ? <MessageThread reader="staff" customerId={selected}/> :
         <div className="inbox-placeholder"><MessageCircle size={25}/><p>Select a conversation to read and reply.</p></div>}
     </div>
   </div>;

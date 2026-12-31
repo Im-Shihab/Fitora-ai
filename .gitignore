@@ -6,3 +6,6 @@ dist/
 *.local
 *.tsbuildinfo
 work/npm-cache/
+
+.vercel
+.env*

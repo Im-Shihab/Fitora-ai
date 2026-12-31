@@ -12,6 +12,7 @@ import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping
 import { useDiscovery } from "@/stores/discovery";
 import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdt, imageUrl, type ProductDetail } from "./catalog-data";
 import { DataError, EmptyCatalog, ProductCard, ProductIllustration, ProductSkeletons } from "./catalog-components";
+import { taagaSources } from "./demo-catalog";
 import "./product-page.css";
 import "./catalog.css";
 
@@ -120,6 +121,9 @@ function ProductContent({ product }: { product: ProductDetail }) {
         <h1>{product.name}</h1>
         <div className="detail-price">{variant ? formatBdt(variant.price_bdt) : "Price unavailable"}</div>
         <p className="detail-description">{product.description}</p>
+        {taagaSources.has(product.slug) && <p className="local-shopping-note">
+          Demo listing · <a href={taagaSources.get(product.slug)} target="_blank" rel="noreferrer">View original on Aarong</a>
+        </p>}
         <div className="detail-options">
           <fieldset><legend>Color {variant && <span>· {variant.color}</span>}</legend>
             <div className="option-row">{colors.map(color => <button key={color} type="button" aria-pressed={variant?.color === color} onClick={() => chooseColor(color)}>{color}</button>)}</div>
@@ -148,6 +152,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
             <Heart size={19} fill={saved ? "currentColor" : "none"} />
           </Button>
         </div>
+        <Link className="catalog-text-link" to={`/fitora/account/messages?product=${encodeURIComponent(product.id)}`}>Ask about this product</Link>
         <p className="local-shopping-note">Cart and wishlist are saved on this device.</p>
         <TryOnSection productId={product.id} color={variant?.color ?? ""} />
       </div>

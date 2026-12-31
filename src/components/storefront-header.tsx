@@ -1,4 +1,5 @@
-import { Form, Link, NavLink, useLocation } from "react-router-dom";
+import { type FormEvent } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Heart, Menu, Search, UserRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
@@ -14,12 +15,20 @@ const links = [
 
 function SearchForm() {
   const { search } = useLocation();
+  const navigate = useNavigate();
   const query = new URLSearchParams(search).get("q") ?? "";
-  return <Form action="/fitora/shop" method="get" role="search" className="shell-search" key={search}>
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+    const params = new URLSearchParams();
+    if (value) params.set("q", value);
+    navigate("/fitora/shop" + (params.size ? "?" + params.toString() : ""));
+  }
+  return <form action="/fitora/shop" method="get" role="search" className="shell-search" key={search} onSubmit={submitSearch}>
     <Search size={19} aria-hidden="true" />
     <input type="search" name="q" defaultValue={query} aria-label="Search products" placeholder="Search styles, products..." />
     <button type="submit" aria-label="Submit search"><span>Search</span><Search size={17} /></button>
-  </Form>;
+  </form>;
 }
 
 export function StorefrontHeader() {
@@ -32,7 +41,7 @@ export function StorefrontHeader() {
           )}
         </nav>
       </NavigationDrawer>
-      <Link to="/fitora" className="store-brand" aria-label="Fitora home"><BrandMark /><span>FITORA</span></Link>
+      <Link to="/fitora" className="store-brand" aria-label="Fitora home"><BrandMark /></Link>
       <nav className="store-nav" aria-label="Store navigation">
         {links.slice(1).map(link => <NavLink key={link.to} to={link.to}>{link.label}</NavLink>)}
       </nav>

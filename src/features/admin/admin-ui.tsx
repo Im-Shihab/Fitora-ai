@@ -24,6 +24,7 @@ export function useAdminRefresh() {
   return () => {
     void client.invalidateQueries({queryKey:["admin"]});
     void client.invalidateQueries({queryKey:["catalog"]});
+    void client.invalidateQueries({queryKey:["cart"]});
   };
 }
 

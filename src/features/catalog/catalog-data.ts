@@ -1,4 +1,6 @@
 import { supabase, productImageBucket } from "@/lib/supabase";
+import { isDemoCatalog } from "./catalog-source";
+import { demoCatalog, useDemoStore } from "./demo-store";
 
 export type Category = { id: string; name: string; slug: string };
 export type CatalogProduct = {
@@ -26,16 +28,19 @@ function productQuery(signal: AbortSignal) {
   ).eq("is_active", true).order("created_at", { ascending: false }).order("id").abortSignal(signal);
 }
 export async function fetchCategories(signal: AbortSignal): Promise<Category[]> {
+  if (await isDemoCatalog()) return useDemoStore.getState().categories.filter(c => c.is_active);
   const { data, error } = await client().from("categories").select("id,name,slug").eq("is_active", true).order("name").abortSignal(signal);
   if (error) throw error;
   return data ?? [];
 }
 export async function fetchNewArrivals(signal: AbortSignal): Promise<CatalogProduct[]> {
+  if (await isDemoCatalog()) return demoCatalog().slice(0, 8);
   const { data, error } = await productQuery(signal).limit(8);
   if (error) throw error;
   return data ?? [];
 }
 export async function fetchProduct(slug: string, signal: AbortSignal): Promise<ProductDetail | null> {
+  if (await isDemoCatalog()) return demoCatalog().find(product => product.slug === slug) ?? null;
   const { data, error } = await client().from("products").select(
     "id,slug,name,description,created_at,model_path,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(id,size,color,price_bdt,stock),product_reviews(rating)"
   ).eq("slug", slug).eq("is_active", true).abortSignal(signal).maybeSingle();
@@ -43,17 +48,20 @@ export async function fetchProduct(slug: string, signal: AbortSignal): Promise<P
   return data;
 }
 export async function fetchRelated(categoryId: string, productId: string, signal: AbortSignal): Promise<CatalogProduct[]> {
+  if (await isDemoCatalog()) return demoCatalog().filter(p => p.categories?.id === categoryId && p.id !== productId).slice(0, 4);
   const { data, error } = await productQuery(signal).eq("category_id", categoryId).neq("id", productId).limit(4);
   if (error) throw error;
   return data ?? [];
 }
 export async function fetchReviews(productId: string, signal: AbortSignal): Promise<ProductReview[]> {
+  if (await isDemoCatalog()) return [];
   const { data, error } = await client().from("product_reviews").select("id,rating,body,created_at")
     .eq("product_id", productId).order("created_at", { ascending: false }).order("id").abortSignal(signal);
   if (error) throw error;
   return data ?? [];
 }
 export async function fetchCatalog(signal: AbortSignal): Promise<CatalogProduct[]> {
+  if (await isDemoCatalog()) return demoCatalog();
   const products: CatalogProduct[] = [];
   const batch = 100;
   for (let offset = 0; ; ) {
@@ -69,6 +77,7 @@ export async function fetchCatalog(signal: AbortSignal): Promise<CatalogProduct[
 }
 export async function fetchProductsByIds(ids: string[], signal: AbortSignal): Promise<CatalogProduct[]> {
   if (!ids.length) return [];
+  if (await isDemoCatalog()) return demoCatalog().filter(product => ids.includes(product.id));
   const products: CatalogProduct[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const { data, error } = await productQuery(signal).in("id", ids.slice(i, i + 100));
@@ -78,6 +87,8 @@ export async function fetchProductsByIds(ids: string[], signal: AbortSignal): Pr
   return products;
 }
 export function imageUrl(path: string): string | undefined {
+  if (path.startsWith("/taaga-demo/")) return path;
+  if (path.startsWith("data:image/")) return path;
   return supabase?.storage.from(productImageBucket).getPublicUrl(path).data.publicUrl;
 }
 export function productRating(product: CatalogProduct): number | null {

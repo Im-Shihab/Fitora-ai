@@ -1,7 +1,7 @@
 .guide-shell { min-height: 100vh; }
 .guide-header { height: 76px; display: flex; align-items: center; gap: 20px; padding: 0 clamp(20px, 4vw, 64px); border-bottom: 1px solid var(--line); background: var(--surface); }
-.brand-lockup { display: inline-flex; align-items: center; gap: 8px; color: var(--foreground); text-decoration: none; }
-.brand-lockup span { font-size: 27px; font-weight: 900; letter-spacing: -.075em; line-height: 1; }
+.brand-lockup { display: inline-flex; align-items: center; color: var(--foreground); text-decoration: none; }
+.brand-lockup img { display: block; width: 138px; height: auto; }
 .header-divider { height: 25px; width: 1px; background: var(--line); }
 .header-label { font-size: 14px; font-weight: 600; color: var(--muted); }
 .theme-switch { margin-left: auto; display: flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); }
@@ -83,8 +83,7 @@
 }
 @media (max-width: 560px) {
   .guide-header { height: 62px; gap: 10px; padding: 0 16px; }
-  .brand-lockup span { font-size: 23px; }
-  .brand-lockup svg { width: 28px; height: 28px; }
+  .brand-lockup img { width: 112px; }
   .header-divider, .header-label, .theme-switch span { display: none; }
   .theme-switch button { width: 34px; padding: 0; }
   .theme-switch button[aria-pressed] { min-height: 34px; }

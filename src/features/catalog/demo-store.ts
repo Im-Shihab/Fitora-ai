@@ -1,0 +1,74 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { Tables, Json } from "@/lib/database.types";
+import type { CartLine } from "@/stores/shopping";
+import { demoCategories, demoProducts } from "./demo-catalog";
+
+export type DemoCategory = Tables<"categories">;
+export type DemoProduct = Tables<"products"> & {
+  product_variants: Tables<"product_variants">[];
+  product_images: Tables<"product_images">[];
+};
+export type DemoOrder = Tables<"orders"> & { order_items: Tables<"order_items">[] };
+const date = "2026-01-01T00:00:00.000Z";
+const initialCategories: DemoCategory[] = demoCategories.map(c => ({...c, is_active: true, created_at: date}));
+const initialProducts: DemoProduct[] = demoProducts.map(p => ({
+  id: p.id, name: p.name, slug: p.slug, description: p.description, category_id: p.categories!.id,
+  is_active: true, model_path: null, created_at: p.created_at, product_images: [],
+  product_variants: p.product_variants.map(v => ({
+    ...v, product_id: p.id, sku: v.id, created_at: p.created_at,
+  })),
+}));
+
+type DemoState = {
+  categories: DemoCategory[]; products: DemoProduct[]; orders: DemoOrder[];
+  change: (update: (state: DemoState) => Partial<DemoState>) => void;
+  placeOrder: (cart: CartLine[], address: Json, shipping: number) => string;
+};
+export const useDemoStore = create<DemoState>()(persist((set, get) => ({
+  categories: initialCategories, products: initialProducts, orders: [],
+  change: update => set(update),
+  placeOrder: (cart, address, shipping) => {
+    if (!cart.length || !Number.isFinite(shipping) || shipping < 0) throw new Error("Invalid demo order.");
+    const state = get();
+    const products = state.products.map(p => ({...p, product_variants: p.product_variants.map(v => ({...v}))}));
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const items: Tables<"order_items">[] = [];
+    let subtotal = 0;
+    for (const line of cart) {
+      const product = products.find(p => p.is_active && p.product_variants.some(v => v.id === line.variantId));
+      const variant = product?.product_variants.find(v => v.id === line.variantId);
+      if (!product || !variant || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || variant.stock < line.quantity)
+        throw new Error("A demo item is unavailable. Update your cart.");
+      variant.stock -= line.quantity;
+      subtotal += Math.round(variant.price_bdt * 100) * line.quantity;
+      items.push({ id: crypto.randomUUID(), order_id: id, variant_id: variant.id, product_name: product.name,
+        size: variant.size, color: variant.color, unit_price_bdt: variant.price_bdt, quantity: line.quantity,
+        line_total_bdt: Math.round(variant.price_bdt * 100) * line.quantity / 100 });
+    }
+    const order: DemoOrder = { id, user_id: "local-demo", status: "pending", shipping_address: address,
+      subtotal_bdt: subtotal / 100, shipping_bdt: shipping, total_bdt: (subtotal + Math.round(shipping * 100)) / 100,
+      payment_method: "cash_on_delivery", payment_status: "pending", created_at: now, order_items: items };
+    set({products, orders: [order, ...state.orders]});
+    return id;
+  },
+} ), {
+  name: "fitora-local-demo-v1",
+  version: 1,
+  migrate: persisted => {
+    const state = persisted as Partial<DemoState>;
+    const products = state.products ?? [];
+    const existing = new Set(products.map(p => p.id));
+    return {...state, products: [...products, ...initialProducts.filter(p => p.id.startsWith("taaga-") && !existing.has(p.id))]};
+  },
+}));
+
+export function demoCatalog() {
+  const { categories, products } = useDemoStore.getState();
+  return products.filter(p => p.is_active).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(p => ({
+    id: p.id, slug: p.slug, name: p.name, description: p.description, created_at: p.created_at, model_path: p.model_path,
+    categories: categories.find(c => c.id === p.category_id && c.is_active) ?? null,
+    product_images: p.product_images, product_variants: p.product_variants, product_reviews: [],
+  }));
+}

@@ -16,7 +16,7 @@ export function HomePage() {
         <div className="page-kicker">FITORA / THE COLLECTION</div>
         <h1>Dress for<br /><em>your story.</em></h1>
         <p>Explore modern fashion for every day.</p>
-        <Link to="/fitora/shop" className="home-cta">Shop the collection <ArrowRight size={18} /></Link>
+        <Link to="/fitora/shop" className="home-cta">Virtual Try-On <ArrowRight size={18} /></Link>
       </div>
       <div className="catalog-hero-art" aria-hidden="true"><EditorialArt /></div>
     </section>

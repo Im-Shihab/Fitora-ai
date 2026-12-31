@@ -5,6 +5,9 @@ import { Boxes, ClipboardList, LayoutDashboard, Menu, MessageCircle, Tags, Users
 import { BrandMark } from "@/components/brand-mark";
 import { NavigationDrawer } from "@/components/navigation-drawer";
 import { unreadCount, useMessagePreview } from "@/stores/message-preview";
+import { useCatalogSource } from "@/features/catalog/catalog-source";
+import { SignOutButton } from "@/features/auth/auth-pages";
+import { useAuth } from "@/features/auth/auth-context";
 
 const adminLinks = [
   { to: "/fitora/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -29,11 +32,13 @@ function AdminNav({ drawer = false }: { drawer?: boolean }) {
 
 export function AdminLayout() {
   const { pathname } = useLocation();
+  const demo = useCatalogSource(state => state.demo);
+  const { user } = useAuth();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return <div className="admin-shell">
     <a className="skip-link" href="#admin-content">Skip to content</a>
     <aside className="admin-sidebar">
-      <Link to="/fitora/admin" className="store-brand"><BrandMark /><span>FITORA</span></Link>
+      <Link to="/fitora/admin" className="store-brand"><BrandMark /></Link>
       <div className="admin-caption">Management</div>
       <AdminNav />
       <Link to="/fitora" className="admin-store-link">View storefront <ArrowUpRight size={16} /></Link>
@@ -44,8 +49,11 @@ export function AdminLayout() {
           <AdminNav drawer />
         </NavigationDrawer>
         <strong>Fitora management</strong>
+        <span className="admin-session-email">{user?.email}</span>
+        <SignOutButton />
         <Link to="/fitora">Storefront <ArrowUpRight size={15} /></Link>
       </header>
+      {demo && <div className="demo-catalog-notice" role="status">Local demo workspace · Changes are stored on this device.</div>}
       <main id="admin-content" className="admin-content"><Outlet /></main>
     </div>
   </div>;

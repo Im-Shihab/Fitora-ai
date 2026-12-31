@@ -5,7 +5,7 @@ export function StorefrontFooter() {
   return <footer className="store-footer">
     <div className="footer-inner">
       <div>
-        <Link to="/fitora" className="store-brand"><BrandMark /><span>FITORA</span></Link>
+        <Link to="/fitora" className="store-brand"><BrandMark /></Link>
         <p>Fashion commerce for Bangladesh.</p>
       </div>
       <nav aria-label="Footer navigation">

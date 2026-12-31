@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,7 +12,9 @@ import { EmptyCatalog } from "@/features/catalog/catalog-components";
 import { useCartAvailability } from "@/features/cart/cart-availability";
 import { cartSubtotal, useShopping } from "@/stores/shopping";
 import { supabase } from "@/lib/supabase";
-import { fetchDeliveryZones, previewZones } from "./checkout-data";
+import { fetchDeliveryZones, placeCodOrder, previewZones } from "./checkout-data";
+import { isDemoCatalog } from "@/features/catalog/catalog-source";
+import { useDemoStore } from "@/features/catalog/demo-store";
 import "./checkout.css";
 
 const schema = z.object({
@@ -27,14 +29,19 @@ const schema = z.object({
 type CheckoutForm = z.infer<typeof schema>;
 
 export function CheckoutPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const cart = useShopping(state => state.cart);
   const availability = useCartAvailability();
   const [review, setReview] = useState<CheckoutForm | null>(null);
+  const [orderError, setOrderError] = useState("");
+  const mode = useQuery({ queryKey: ["catalog", "demo-mode"], queryFn: isDemoCatalog, staleTime: Infinity });
+  const demo = mode.data === true;
   const rates = useQuery({
     queryKey: ["checkout", "delivery-zones"], queryFn: ({signal}) => fetchDeliveryZones(signal),
-    enabled: !!supabase, retry: 1, staleTime: 60_000,
+    enabled: !!supabase && mode.isSuccess && !demo, retry: 1, staleTime: 60_000,
   });
-  const zones = rates.data ?? previewZones;
+  const zones = demo ? previewZones : rates.data ?? [];
   const { register, handleSubmit, watch, formState: { errors } } = useForm<CheckoutForm>({
     resolver: zodResolver(schema),
     defaultValues: review ?? { recipient: "", phone: "", address: "", city: "", district: "", zone: "", payment: "cash_on_delivery" },
@@ -42,7 +49,23 @@ export function CheckoutPage() {
   const subtotal = cartSubtotal(cart);
   const selectedZone = watch("zone");
   const zone = zones.find(z => z.code === (review?.zone ?? selectedZone));
-  const blocked = cart.some(item => item.stock < item.quantity || item.stock < 1);
+  const blocked = availability.failed || cart.some(item => item.stock < item.quantity || item.stock < 1);
+  async function placeOrder() {
+    if (!review || !zone || review.payment !== "cash_on_delivery" || blocked) return;
+    try {
+      const id = demo ? useDemoStore.getState().placeOrder(cart, {
+        recipient_name: review.recipient, phone: review.phone, address_line: review.address,
+        city: review.city, district: review.district, delivery_zone: review.zone,
+      }, zone.fee_bdt) : await placeCodOrder({...review, cart});
+      useShopping.setState({cart: []});
+      void queryClient.invalidateQueries({queryKey: ["catalog"]});
+      void queryClient.invalidateQueries({queryKey: ["admin"]});
+      void queryClient.invalidateQueries({queryKey: ["orders"]});
+      navigate("/fitora/orders/" + encodeURIComponent(id) + "/confirmation");
+    } catch (error) {
+      setOrderError(error instanceof Error ? error.message : "Couldn’t create the demo order.");
+    }
+  }
   function error(message?: string) { return message ? <span className="checkout-error" role="alert">{message}</span> : null; }
   if (!cart.length) return <div className="checkout-page"><h1>Checkout</h1>
     <EmptyCatalog title="Your cart is empty">Add a product before continuing to checkout.</EmptyCatalog>
@@ -58,10 +81,14 @@ export function CheckoutPage() {
           <p>{review.recipient} · {review.phone}</p>
           <p>{review.address}, {review.city}{review.district && ", " + review.district}</p>
           <p>{zone?.label ?? "Delivery zone unavailable"}</p>
-          <h2>Payment</h2><p>{review.payment === "cash_on_delivery" ? "Cash on delivery" : "Online payment · SSLCommerz sandbox"}</p>
-          <div className="checkout-notice" role="status">
-            {review.payment === "online" ? "Online payment is not connected." : "Order submission is not connected."} No order has been placed.
-          </div>
+          <h2>Payment</h2><p>{review.payment === "cash_on_delivery" ? "Cash on delivery" : "Online payment · unavailable"}</p>
+          {review.payment === "cash_on_delivery" && (demo || (supabase && rates.data?.length)) ?
+            <><p className="checkout-notice">{demo ? "Local demo only. Use sample details. No real payment or shipment will occur." : "Order totals, stock, and delivery are rechecked securely when you place the order."}</p>
+              <Button onClick={placeOrder} disabled={blocked}>{demo ? "Place demo order" : "Place order"}</Button></> :
+            <div className="checkout-notice" role="status">
+              {review.payment === "online" ? "Online payment is not connected." : "Order submission is not connected."} No order has been placed.
+            </div>}
+          {orderError && <p className="checkout-error" role="alert">{orderError}</p>}
           <Button variant="outline" onClick={() => setReview(null)}>Edit details</Button>
         </> : <form className="checkout-form" onSubmit={handleSubmit(setReview)} noValidate>
           <h2>Shipping address</h2>
@@ -77,8 +104,8 @@ export function CheckoutPage() {
           </select>{error(errors.zone?.message)}</label>
           <fieldset><legend>Payment method</legend>
             <label className="payment-choice"><input type="radio" value="cash_on_delivery" {...register("payment")} /> Cash on delivery</label>
-            <label className="payment-choice"><input type="radio" value="online" {...register("payment")} /> Online payment · SSLCommerz sandbox</label>
-            <p className="checkout-notice">Checkout is in preview. Order submission and online payment are unavailable.</p>
+            <label className="payment-choice"><input type="radio" value="online" {...register("payment")} /> Online payment (not available yet)</label>
+            <p className="checkout-notice">{demo ? "Cash on delivery creates a local demo order. Online payment is unavailable." : rates.isError ? "Live delivery rates are unavailable. Checkout is paused." : "Cash on delivery is available after live delivery rates load. Online payment is unavailable."}</p>
           </fieldset>
           <Button type="submit" disabled={blocked}>Review order <ArrowRight size={16} /></Button>
         </form>}
@@ -92,7 +119,8 @@ export function CheckoutPage() {
         <div className="checkout-summary-line"><span>Subtotal</span><strong>{formatBdt(subtotal)}</strong></div>
         <div className="checkout-summary-line"><span>Delivery</span><strong>{zone ? formatBdt(zone.fee_bdt) : "At review"}</strong></div>
         {zone && <div className="checkout-summary-line checkout-total"><span>Estimated total</span><strong>{formatBdt(subtotal + zone.fee_bdt)}</strong></div>}
-        {(!rates.data || rates.isError) && <p className="checkout-notice">Showing illustrative delivery rates until live rates are available.</p>}
+        {demo && <p className="checkout-notice">Illustrative delivery rates for this local demo.</p>}
+        {!demo && rates.isError && <p className="checkout-notice">Live delivery rates are unavailable. No illustrative rate will be used for an order.</p>}
         {availability.failed && <p className="checkout-notice">Stock couldn’t be refreshed. Prices and availability may have changed.</p>}
         {blocked && <p className="checkout-error" role="alert">Update unavailable items in your cart before continuing.</p>}
       </aside>

@@ -69,7 +69,7 @@ export function StyleguidePage() {
   function demo(label: string) { toast({ title: label, description: "Component interaction is working." }); }
   return <div className="guide-shell">
     <header className="guide-header">
-      <a className="brand-lockup" href="/styleguide" aria-label="Fitora styleguide home"><BrandMark /><span>FITORA</span></a>
+      <a className="brand-lockup" href="/styleguide" aria-label="Fitora styleguide home"><img src="/fitora-logo.png" alt="Fitora" /></a>
       <span className="header-divider" />
       <span className="header-label">Design library</span>
       <div className="theme-switch" aria-label="Color theme">

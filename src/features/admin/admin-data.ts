@@ -1,5 +1,7 @@
 import { supabase, productImageBucket } from "@/lib/supabase";
 import type { Tables } from "@/lib/database.types";
+import { isDemoCatalog } from "@/features/catalog/catalog-source";
+import { useDemoStore } from "@/features/catalog/demo-store";
 
 export type AdminCategory = Tables<"categories">;
 export type AdminProduct = Tables<"products"> & {
@@ -28,16 +30,22 @@ async function allRows<T>(getPage: (from: number, to: number) => PromiseLike<Pag
   }
   return rows;
 }
-export function adminCategories(signal: AbortSignal) {
+export async function adminCategories(signal: AbortSignal) {
+  if (await isDemoCatalog()) return useDemoStore.getState().categories;
   return allRows<AdminCategory>((from,to) => db().from("categories").select("*", {count:"exact"})
     .order("name").order("id").range(from,to).abortSignal(signal));
 }
-export function adminProducts(signal: AbortSignal) {
+export async function adminProducts(signal: AbortSignal) {
+  if (await isDemoCatalog()) {
+    const { products, categories } = useDemoStore.getState();
+    return products.map(p => ({...p, categories: categories.find(c => c.id === p.category_id) ?? null}));
+  }
   return allRows<AdminProduct>((from,to) => db().from("products")
     .select("*,categories(name,is_active),product_variants(*),product_images(*)", {count:"exact"})
     .order("created_at", {ascending:false}).order("id").range(from,to).abortSignal(signal));
 }
 export async function adminProduct(id: string, signal: AbortSignal): Promise<AdminProduct | null> {
+  if (await isDemoCatalog()) return (await adminProducts(signal)).find(p => p.id === id) ?? null;
   const { data, error } = await db().from("products").select("*,categories(name,is_active),product_variants(*),product_images(*)")
     .eq("id", id).abortSignal(signal).maybeSingle();
   if (error) throw new Error(error.message);
@@ -45,22 +53,56 @@ export async function adminProduct(id: string, signal: AbortSignal): Promise<Adm
 }
 export type ProductInput = Pick<Tables<"products">, "name" | "slug" | "description" | "category_id" | "is_active" | "model_path">;
 export async function saveProduct(input: ProductInput, id?: string): Promise<string> {
+  if (await isDemoCatalog()) {
+    const state = useDemoStore.getState();
+    if (state.products.some(p => p.slug === input.slug && p.id !== id)) throw new Error("That product slug already exists.");
+    if (!state.categories.some(c => c.id === input.category_id)) throw new Error("Category not found.");
+    const productId = id ?? crypto.randomUUID();
+    const existing = state.products.find(p => p.id === id);
+    const product = { ...input, id: productId, created_at: existing?.created_at ?? new Date().toISOString(),
+      product_images: existing?.product_images ?? [], product_variants: existing?.product_variants ?? [] };
+    state.change(s => ({products: [...s.products.filter(p => p.id !== productId), product]}));
+    return productId;
+  }
   const query = id ? db().from("products").update(input).eq("id", id) : db().from("products").insert(input);
   const { data, error } = await query.select("id").single();
   if (error) throw new Error(error.message);
   return data.id;
 }
 export async function archiveProduct(id: string, active: boolean) {
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({products: s.products.map(p => p.id === id ? {...p, is_active: active} : p)}));
+    return;
+  }
   const { error } = await db().from("products").update({is_active:active}).eq("id", id).select("id").single();
   if (error) throw new Error(error.message);
 }
 export async function saveCategory(input: Pick<AdminCategory, "name" | "slug" | "is_active">, id?: string) {
+  if (await isDemoCatalog()) {
+    const state = useDemoStore.getState();
+    if (state.categories.some(c => c.slug === input.slug && c.id !== id)) throw new Error("That category slug already exists.");
+    const category = {...input, id: id ?? crypto.randomUUID(), created_at: state.categories.find(c => c.id === id)?.created_at ?? new Date().toISOString()};
+    state.change(s => ({categories: [...s.categories.filter(c => c.id !== category.id), category]}));
+    return;
+  }
   const query = id ? db().from("categories").update(input).eq("id", id) : db().from("categories").insert(input);
   const { error } = await query.select("id").single();
   if (error) throw new Error(error.message);
 }
 export type VariantInput = Pick<Tables<"product_variants">, "sku" | "size" | "color" | "price_bdt" | "stock">;
 export async function saveVariant(productId: string, input: VariantInput, id?: string) {
+  if (await isDemoCatalog()) {
+    const state = useDemoStore.getState();
+    const product = state.products.find(p => p.id === productId);
+    if (!product) throw new Error("Product not found.");
+    if (product.product_variants.some(v => v.id !== id && (v.sku === input.sku || (v.size === input.size && v.color === input.color))))
+      throw new Error("That SKU or size and color already exists.");
+    const variant = {...input, id: id ?? crypto.randomUUID(), product_id: productId,
+      created_at: product.product_variants.find(v => v.id === id)?.created_at ?? new Date().toISOString()};
+    state.change(s => ({products: s.products.map(p => p.id === productId ? {...p,
+      product_variants: [...p.product_variants.filter(v => v.id !== variant.id), variant]} : p)}));
+    return;
+  }
   const query = id ? db().from("product_variants").update(input).eq("id", id).eq("product_id", productId)
     : db().from("product_variants").insert({...input, product_id:productId});
   const { error } = await query.select("id").single();
@@ -70,28 +112,52 @@ export async function uploadProductImage(productId: string, file: File, sortOrde
   const extensions: Record<string,string> = {"image/jpeg":"jpg", "image/png":"png", "image/webp":"webp"};
   const extension = extensions[file.type];
   if (!extension || file.size > 5 * 1024 * 1024 || file.size === 0) throw new Error("Choose a JPEG, PNG or WebP image up to 5 MB.");
+  if (await isDemoCatalog()) {
+    if (file.size > 1024 * 1024) throw new Error("Local demo images must be 1 MB or smaller.");
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Couldn’t read the image."));
+      reader.readAsDataURL(file);
+    });
+    const image = {id: crypto.randomUUID(), product_id: productId, storage_path: data,
+      alt_text: file.name, sort_order: sortOrder, created_at: new Date().toISOString()};
+    useDemoStore.getState().change(s => ({products: s.products.map(p => p.id === productId ?
+      {...p, product_images: [...p.product_images, image]} : p)}));
+    return;
+  }
   const path = productId + "/" + crypto.randomUUID() + "." + extension;
   const { error: uploadError } = await db().storage.from(productImageBucket).upload(path, file, {contentType:file.type});
   if (uploadError) throw new Error(uploadError.message);
   const { error } = await db().from("product_images").insert({product_id:productId, storage_path:path, sort_order:sortOrder, alt_text:file.name});
   if (error) throw new Error("Image uploaded, but its product record could not be saved. " + error.message);
 }
-export function adminOrders(signal: AbortSignal) {
+export async function adminOrders(signal: AbortSignal) {
+  if (await isDemoCatalog()) return useDemoStore.getState().orders;
   return allRows<AdminOrder>((from,to) => db().from("orders")
     .select("id,status,total_bdt,payment_status,payment_method,created_at", {count:"exact"})
     .order("created_at", {ascending:false}).order("id").range(from,to).abortSignal(signal));
 }
 export async function adminOrder(id: string, signal: AbortSignal): Promise<AdminOrderDetail | null> {
+  if (await isDemoCatalog()) return useDemoStore.getState().orders.find(o => o.id === id) ?? null;
   const { data, error } = await db().from("orders").select("*,order_items(*)").eq("id", id).abortSignal(signal).maybeSingle();
   if (error) throw new Error(error.message);
   return data;
 }
 export async function updateOrderStatus(id: string, status: string, previousStatus: string) {
   if (!nextOrderStatuses(previousStatus).includes(status)) throw new Error("This status change is unavailable.");
+  if (await isDemoCatalog()) {
+    const state = useDemoStore.getState();
+    if (!state.orders.some(o => o.id === id && o.status === previousStatus)) throw new Error("Order status changed. Refresh and try again.");
+    state.change(s => ({orders: s.orders.map(o => o.id === id ? {...o, status} : o)}));
+    return;
+  }
   const { error } = await db().from("orders").update({status}).eq("id", id).eq("status", previousStatus).select("id").single();
   if (error) throw new Error(error.message);
 }
-export function lowStock(signal: AbortSignal) {
+export async function lowStock(signal: AbortSignal) {
+  if (await isDemoCatalog()) return useDemoStore.getState().products.filter(p => p.is_active)
+    .flatMap(p => p.product_variants.filter(v => v.stock <= 5).map(v => ({...v, products: {name: p.name, is_active: p.is_active}})));
   return allRows<LowStock>((from,to) => db().from("product_variants")
     .select("id,product_id,sku,size,color,stock,products!inner(name,is_active)", {count:"exact"})
     .eq("products.is_active", true).lte("stock", 5).order("stock").order("id").range(from,to).abortSignal(signal));

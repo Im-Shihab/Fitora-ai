@@ -7,18 +7,21 @@ export type Database = {
       profiles: {
         Row: {
           id: string;
+          firebase_uid: string;
           full_name: string | null;
           phone: string | null;
           created_at: string;
         };
         Insert: {
-          id: string;
+          id?: string;
+          firebase_uid: string;
           full_name?: string | null;
           phone?: string | null;
           created_at?: string;
         };
         Update: {
           id?: string;
+          firebase_uid?: string;
           full_name?: string | null;
           phone?: string | null;
           created_at?: string;
@@ -404,7 +407,10 @@ export type Database = {
           sender_id: string | null;
           sender_kind: string;
           body: string;
-          read_at: string | null;
+          product_id: string | null;
+          order_id: string | null;
+          customer_read_at: string | null;
+          staff_read_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -413,7 +419,10 @@ export type Database = {
           sender_id?: string | null;
           sender_kind: string;
           body: string;
-          read_at?: string | null;
+          product_id?: string | null;
+          order_id?: string | null;
+          customer_read_at?: string | null;
+          staff_read_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -422,7 +431,10 @@ export type Database = {
           sender_id?: string | null;
           sender_kind?: string;
           body?: string;
-          read_at?: string | null;
+          product_id?: string | null;
+          order_id?: string | null;
+          customer_read_at?: string | null;
+          staff_read_at?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -433,9 +445,17 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
-      draft_create_cod_order: {
-        Args: { p_user_id: string; p_shipping_address: Json; p_delivery_zone: string; p_items: Json };
+      fitora_ensure_profile: {
+        Args: Record<PropertyKey, never>;
         Returns: string;
+      };
+      fitora_create_cod_order: {
+        Args: { p_shipping_address: Json; p_delivery_zone: string; p_items: Json };
+        Returns: string;
+      };
+      fitora_mark_messages_read: {
+        Args: { p_customer_id: string };
+        Returns: number;
       };
     };
     Enums: { [_ in never]: never };
