@@ -24,13 +24,15 @@ export async function resolveStaffRole(user: User | null): Promise<StaffRole | n
   if (!user || !user.emailVerified) return null;
   const token = await getIdTokenResult(user);
   if (token.claims.superAdmin === true) return "super_admin";
-  if (token.claims.admin === true) return "admin";
+  // Check the database-backed role before falling back to legacy admin/staff claims
+  // so allowlisted super_admin accounts always receive full privileges.
   if (supabase) {
     const { data, error } = await supabase.rpc("fitora_my_staff_role");
     if (!error && typeof data === "string" && STAFF_ROLES.has(data)) {
       return data as StaffRole;
     }
   }
+  if (token.claims.admin === true) return "admin";
   return token.claims.staff === true ? "admin" : null;
 }
 

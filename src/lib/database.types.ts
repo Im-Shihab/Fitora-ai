@@ -8,6 +8,7 @@ export type Database = {
         Row: {
           id: string;
           firebase_uid: string;
+          email: string | null;
           full_name: string | null;
           phone: string | null;
           account_status: string;
@@ -17,6 +18,7 @@ export type Database = {
         Insert: {
           id?: string;
           firebase_uid: string;
+          email?: string | null;
           full_name?: string | null;
           phone?: string | null;
           account_status?: string;
@@ -26,6 +28,7 @@ export type Database = {
         Update: {
           id?: string;
           firebase_uid?: string;
+          email?: string | null;
           full_name?: string | null;
           phone?: string | null;
           account_status?: string;

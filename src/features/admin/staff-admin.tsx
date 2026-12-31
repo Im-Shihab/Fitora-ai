@@ -51,10 +51,10 @@ export function StaffAdminPage() {
     onSuccess: () => { setUid(""); refresh(); },
   });
   if (roleLoading) return <div className="admin-page"><AdminHeading title="Staff access" description="Checking administrator access." /><AdminState loading /></div>;
-  if (!isSuperAdmin) return <div className="admin-page"><AdminHeading title="Staff access" description="Staff permissions are managed by the two Fitora super-admins." /><AdminEmpty>Only the approved super-admin accounts can assign staff roles. Customers remain customers until explicitly assigned.</AdminEmpty></div>;
+  if (!isSuperAdmin) return <div className="admin-page"><AdminHeading title="Staff access" description="Staff permissions are managed by the four authorized Fitora super-admins." /><AdminEmpty>Only the four approved super-admin accounts can assign staff roles. Customers remain customers until explicitly assigned.</AdminEmpty></div>;
   return <div className="admin-page"><AdminHeading title="Staff access" description="Assign least-privilege team roles and audit staff activity." />
     <form className="admin-panel admin-form" onSubmit={event => { event.preventDefault(); assign.mutate(); }}>
-      <h2>Assign role</h2><p className="admin-note">Use the account’s Firebase UID. The person must have signed in once. Super-admin access stays limited to the two allowlisted accounts.</p>
+      <h2>Assign role</h2><p className="admin-note">Use the account’s Firebase UID. The person must have signed in once. Protected super-admin accounts cannot be downgraded or deactivated.</p>
       <label>Firebase UID<Input required minLength={1} maxLength={128} value={uid} onChange={event => setUid(event.target.value)} autoComplete="off" /></label>
       <label>Role<select value={role} onChange={event => setRole(event.target.value)}>{roles.map(item => <option key={item} value={item}>{labels[item]}</option>)}</select></label>
       {assign.error && <p className="admin-error" role="alert">{assign.error.message}</p>}
