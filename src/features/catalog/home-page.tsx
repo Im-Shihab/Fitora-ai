@@ -9,6 +9,7 @@ export function HomePage() {
   const retry = (count: number, error: Error) => !(error instanceof CatalogConfigurationError) && count < 1;
   const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: ({signal}) => fetchCategories(signal), retry, staleTime: 60_000 });
   const arrivals = useQuery({ queryKey: ["catalog", "arrivals", "Taaga"], queryFn: ({signal}) => fetchNewArrivals(signal, "Taaga"), retry, staleTime: 60_000 });
+  const menArrivals = useQuery({ queryKey: ["catalog", "arrivals", "Taaga Man"], queryFn: ({signal}) => fetchNewArrivals(signal, "Taaga Man"), retry, staleTime: 60_000 });
   const catalog = useQuery({ queryKey: ["catalog", "all"], queryFn: ({signal}) => fetchCatalog(signal), retry, staleTime: 60_000 });
   const categoryOrder = ["coats-and-jackets", "coordinated-sets", "dresses", "maternity", "skirts-and-pants", "tops", "tunics"];
   const orderedCategories = categories.data ? [...categories.data].filter(category => categoryOrder.includes(category.slug)).sort((a,b) => {
@@ -51,6 +52,12 @@ export function HomePage() {
        arrivals.isError ? <DataError error={arrivals.error} retry={() => void arrivals.refetch()} /> :
        !arrivals.data.length ? <EmptyCatalog title="No arrivals yet">New products will appear here as the collection grows.</EmptyCatalog> :
        <div className="product-grid">{arrivals.data.map(product => <ProductCard key={product.id} product={product} />)}</div>}
+    </section>
+    <section className="catalog-section home-men-edit">
+      <div className="home-men-intro"><div><div className="page-kicker">A considered edit</div><h2>For him, too.</h2><p>Modern Taaga Man essentials, chosen for everyday wear and the moments that matter.</p></div>
+        <Link to="/fitora/men" className="catalog-text-link">Explore men <ArrowRight size={16} /></Link>
+      </div>
+      {menArrivals.isPending ? <ProductSkeletons count={4} /> : menArrivals.isError ? <DataError error={menArrivals.error} retry={() => void menArrivals.refetch()} /> : !menArrivals.data.length ? <EmptyCatalog title="The men’s edit is being prepared">Explore the dedicated men’s collection for new pieces.</EmptyCatalog> : <div className="product-grid">{menArrivals.data.slice(0,4).map(product=><ProductCard key={product.id} product={product} />)}</div>}
     </section>
   </div>;
 }
