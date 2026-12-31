@@ -12,7 +12,8 @@ import { TryOnSection } from "@/features/try-on/try-on-section";
 import { ProductMedia } from "@/features/product-viewer/product-media";
 import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping";
 import { useDiscovery } from "@/stores/discovery";
-import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdt, imageUrl, submitProductReview, type ProductDetail } from "./catalog-data";
+import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdtWhole, imageUrl, submitProductReview, type ProductDetail } from "./catalog-data";
+import { compareSizes } from "./catalog-filters";
 import { DataError, EmptyCatalog, ProductCard, ProductIllustration, ProductSkeletons } from "./catalog-components";
 import "./product-page.css";
 import "./catalog.css";
@@ -101,11 +102,6 @@ function attributeLabel(value: string) {
   const known: Record<string,string> = { cut_fit: "Cut / Fit", collar_neck: "Collar / Neck", care: "Care", colour: "Color", color: "Color", fabric: "Fabric", sleeve: "Sleeve" };
   return known[value.toLowerCase()] ?? value.replace(/[_-]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
 }
-function compareSizes(a: string, b: string) {
-  const order = ["XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL"];
-  const left = order.indexOf(a.toUpperCase()), right = order.indexOf(b.toUpperCase());
-  return left >= 0 && right >= 0 ? left - right : left >= 0 ? -1 : right >= 0 ? 1 : a.localeCompare(b, undefined, { numeric: true });
-}
 
 function Related({ product }: { product: ProductDetail }) {
   const categoryId = product.categories?.id;
@@ -140,6 +136,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
   }, [user?.uid, user?.emailVerified, product.id]);
   const colors = [...new Set(variants.map(v => v.color))];
   const sizes = [...new Set(variants.map(v => v.size))].sort(compareSizes);
+  const displaySizes = sizes.filter(size => size.trim().toLowerCase() !== "unspecified");
   const { wishlist, toggleWishlist, addCart } = useShopping();
   const saved = wishlist.some(item => item.productId === product.id);
   const toast = useToast();
@@ -168,24 +165,21 @@ function ProductContent({ product }: { product: ProductDetail }) {
       <div className="detail-info">
         <div className="page-kicker">{product.categories?.name ?? "Fitora collection"}</div>
         <h1>{product.name}</h1>
-        <div className="detail-price">{variant ? formatBdt(variant.price_bdt) : "Price unavailable"}</div>
+        <div className="detail-price">{variant ? formatBdtWhole(variant.price_bdt) : "Price unavailable"}</div>
         <p className="detail-description">{product.description}</p>
-        {product.source_url && <p className="local-shopping-note source-listing">
-          <a href={product.source_url} target="_blank" rel="noreferrer">View source listing <ArrowUpRight size={14} /></a><span>Opens the partner product page in a new tab.</span>
-        </p>}
         <div className="detail-options">
           <fieldset><legend>Color {variant && <span>· {variant.color}</span>}</legend>
             <div className="option-row">{colors.map(color => <button key={color} type="button" aria-pressed={variant?.color === color} onClick={() => chooseColor(color)}>{color}</button>)}</div>
           </fieldset>
           <fieldset><legend>{variant?.size==="Unspecified"?"Size information":"Size"} {variant&&variant.size!=="Unspecified"&&<span>· {variant.size}</span>}</legend>
-            {variant?.size==="Unspecified"?<p>Size options were not included in the source listing.</p>:<div className="option-row">{sizes.map(size => {
+            {variant?.size==="Unspecified"?<p className="text-sm text-muted">Size options were not specified for this item.</p>:<div className="option-row">{sizes.map(size => {
               const option = variants.find(v => v.size === size && v.color === variant?.color);
               return <button key={size} type="button" disabled={!option} aria-pressed={variant?.size === size} onClick={() => { if (option) {setVariantId(option.id); setQuantity(1);} }}>{size}</button>;
             })}</div>}
           </fieldset>
           <Modal trigger={<button className="size-guide-link">Size guide</button>} title="Size guide" description="Check the available sizes for this style.">
-            <p className="text-sm text-muted">Available sizes: {sizes.join(", ") || "None listed"}.</p>
-            <p className="mt-3 text-sm text-muted">A measurement chart has not been provided for this product. Compare with a similar garment you own before choosing.</p>
+            <p className="text-sm text-muted">Available sizes: {displaySizes.join(", ") || "One size / not specified"}.</p>
+            <p className="mt-3 text-sm text-muted">Exact garment measurements have not been supplied for this product. Compare against a similar piece you wear comfortably before choosing your size.</p>
           </Modal>
         </div>
         <div className="stock-status" role="status">{!variant ? "No variants available" : !variant.stock_confirmed || variant.stock < 1 ? "Out of stock" : `In stock · ${variant.stock} available`}</div>
@@ -201,12 +195,19 @@ function ProductContent({ product }: { product: ProductDetail }) {
             <Heart size={19} fill={saved ? "currentColor" : "none"} />
           </Button>
         </div>
-        <Link className="catalog-text-link" to={`/fitora/account/messages?product=${encodeURIComponent(product.id)}`}>Ask about this product</Link>
-        <p className="local-shopping-note">{user?.emailVerified ? "Cart and wishlist sync with your Fitora account." : "Cart and wishlist are saved on this device until you sign in."}</p>
-        <TryOnSection productId={product.id} color={variant?.color ?? ""} />
-        {Object.keys(product.attributes).length > 0 && <section className="product-source-specs" aria-label="Product specifications">
+        <div className="detail-try-on-row">
+          <TryOnSection productId={product.id} color={variant?.color ?? ""} />
+        </div>
+        <div className="detail-support-row">
+          <Link className="catalog-text-link" to={`/fitora/account/messages?product=${encodeURIComponent(product.id)}`}>Ask about this product</Link>
+        </div>
+        <p className="local-shopping-note">{user?.emailVerified ? "Shopping bag and wishlist sync with your Fitora account." : "Shopping bag and wishlist are saved on this device until you sign in."}</p>
+        {(Object.keys(product.attributes).length > 0 || product.source_url) && <section className="product-source-specs" aria-label="Product specifications">
           <h2>Product details {product.specs_verified ? "· Verified" : "· Listing data"}</h2>
-          <dl>{Object.entries(product.attributes).map(([label,value])=><div key={label}><dt>{attributeLabel(label)}</dt><dd>{value}</dd></div>)}</dl>
+          {Object.keys(product.attributes).length > 0 && <dl>{Object.entries(product.attributes).map(([label,value])=><div key={label}><dt>{attributeLabel(label)}</dt><dd>{value}</dd></div>)}</dl>}
+          {product.source_url && <p className="local-shopping-note source-listing source-attribution">
+            <a href={product.source_url} target="_blank" rel="noreferrer">Source listing reference <ArrowUpRight size={13} /></a><span>Partner catalog attribution (opens in a new tab).</span>
+          </p>}
         </section>}
       </div>
     </div>

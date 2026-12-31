@@ -3,6 +3,7 @@ import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cartSubtotal, useShopping, type CartLine } from "@/stores/shopping";
 import { formatBdt, imageUrl } from "@/features/catalog/catalog-data";
+import { EmptyCatalog } from "@/features/catalog/catalog-components";
 import { useCartAvailability } from "./cart-availability";
 import "./cart.css";
 
@@ -34,11 +35,11 @@ export function CartContent({ drawer = false, onNavigate }: { drawer?: boolean; 
   const cart = useShopping(state => state.cart);
   const availability = useCartAvailability();
   const unavailable = cart.some(item => item.stock < 1);
-  if (!cart.length) return <div className="cart-empty">
-    <ShoppingBag size={30} />
-    <h2>Your bag is empty</h2>
-    <p>Explore the collection to find your next look.</p>
-    <Button asChild><Link to="/fitora/shop" onClick={onNavigate}>Explore the Shop</Link></Button>
+  if (!cart.length) return <div className={drawer ? "cart-empty-wrap cart-empty-drawer" : "cart-empty-wrap"}>
+    <EmptyCatalog
+      title="Your bag is empty"
+      action={<Button asChild><Link to="/fitora/shop" onClick={onNavigate}>Explore the collection</Link></Button>}
+    >Explore the collection to find your next look.</EmptyCatalog>
   </div>;
   return <div className={"cart-content" + (drawer ? " cart-content-drawer" : "")}>
     <div className="cart-content-items">
@@ -55,7 +56,7 @@ export function CartContent({ drawer = false, onNavigate }: { drawer?: boolean; 
       <p>Shipping is calculated at checkout. Prices and stock are subject to confirmation.</p>
       {unavailable ? <p className="cart-stock-warning" role="alert">Remove unavailable items to continue.</p> :
         <Button asChild><Link to="/fitora/checkout" onClick={onNavigate}>Checkout</Link></Button>}
-      {drawer && <Button asChild variant="outline"><Link to="/fitora/cart" onClick={onNavigate}>View cart page</Link></Button>}
+      {drawer && <Button asChild variant="outline"><Link to="/fitora/cart" onClick={onNavigate}>View shopping bag</Link></Button>}
     </div>
   </div>;
 }

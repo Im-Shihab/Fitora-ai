@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping";
-import { CatalogConfigurationError, formatBdt, imageUrl, productRating, type CatalogProduct, type Category } from "./catalog-data";
+import { CatalogConfigurationError, formatBdtWhole, imageUrl, productRating, type CatalogProduct, type Category } from "./catalog-data";
 
 export function DataError({ error, retry }: { error: unknown; retry: () => void }) {
   const config = error instanceof CatalogConfigurationError;
@@ -16,8 +16,8 @@ export function DataError({ error, retry }: { error: unknown; retry: () => void 
     {!config && <Button variant="outline" onClick={retry}>Try again</Button>}
   </div>;
 }
-export function EmptyCatalog({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="catalog-state"><ShoppingBag size={25} /><h3>{title}</h3><p>{children}</p></div>;
+export function EmptyCatalog({ title, icon, action, children }: { title: string; icon?: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return <div className="catalog-state">{icon ?? <ShoppingBag size={25} aria-hidden="true" />}<h3>{title}</h3><p>{children}</p>{action && <div className="catalog-state-action">{action}</div>}</div>;
 }
 export function ProductSkeletons({ count = 4 }: { count?: number }) {
   return <div className="product-grid" role="status" aria-label="Loading products">
@@ -48,7 +48,6 @@ export function ProductCard({ product, price }: { product: CatalogProduct; price
   const rating = productRating(product);
   const displayPrice = price ?? (product.product_variants.length ? Math.min(...product.product_variants.map(v => v.price_bdt)) : null);
   const available = product.product_variants.some(v => v.stock_confirmed && v.stock > 0);
-  const unconfirmed = product.product_variants.length > 0 && product.product_variants.every(v => !v.stock_confirmed);
   const { wishlist, toggleWishlist, addCart } = useShopping();
   const saved = wishlist.some(item => item.productId === product.id);
   const toast = useToast();
@@ -71,14 +70,14 @@ export function ProductCard({ product, price }: { product: CatalogProduct; price
         {src && !failed ? <img src={src} alt={image.alt_text || product.name} loading="lazy" decoding="async" onError={() => setFailed(true)} /> :
           <div className="product-art"><ProductIllustration category={product.categories?.slug} /><span>{product.categories?.name ?? "Fitora"}</span></div>}
       </Link>
-      {!available && <span className="product-tag">{unconfirmed ? "Availability unconfirmed" : "Out of stock"}</span>}
+      {!available && <span className="product-tag">Out of stock</span>}
       <button className="product-wishlist" type="button" onClick={wishlistToggle} aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`} aria-pressed={saved}><Heart size={17} fill={saved ? "currentColor" : "none"} /></button>
       {available ? <button className="product-quick-add" type="button" onClick={quickAdd}><ShoppingBag size={14} /> Quick add</button> : <Link className="product-arrow" to={"/fitora/product/" + encodeURIComponent(product.slug)} aria-label={`View ${product.name}`}><ArrowUpRight size={18} /></Link>}
     </div>
     <div className="product-card-info">
       <div className="product-category">{product.categories?.name ?? "Collection"}</div>
       <h3><Link to={"/fitora/product/" + encodeURIComponent(product.slug)}>{product.name}</Link></h3>
-      <div className="product-meta"><strong>{displayPrice === null ? "Price unavailable" : formatBdt(displayPrice)}</strong>
+      <div className="product-meta"><strong>{displayPrice === null ? "Price unavailable" : formatBdtWhole(displayPrice)}</strong>
         {rating !== null && <span><Star size={14} fill="currentColor" /> {rating.toFixed(1)}</span>}
       </div>
     </div>

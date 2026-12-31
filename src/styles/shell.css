@@ -92,6 +92,7 @@
 .footer-feature-link, .footer-help-link { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 18px; border: 1px solid #742d45; color: #742d45; text-decoration: none; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; transition: background .2s ease, color .2s ease; }
 .footer-feature-link:hover, .footer-help-link:hover { background: #742d45; color: #fffaf6; }
 .footer-columns { max-width: 1450px; margin: 0 auto; padding: 42px 0 38px; display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.2fr; gap: clamp(24px, 4vw, 68px); }
+.footer-columns-extended { grid-template-columns: 1.3fr 1fr 1fr 1fr 1.1fr; gap: clamp(20px, 3vw, 48px); }
 .footer-brand { display: inline-flex; align-items: center; gap: 8px; color: #742d45; text-decoration: none; }
 .footer-brand svg { width: 34px; height: 34px; }
 .footer-brand > span { font-family: var(--font-editorial); font-size: 29px; letter-spacing: -.055em; }
@@ -143,7 +144,7 @@
   .shell-search button span { display: none; }
   .shell-search button svg { display: block; }
   .shell-search button { display: grid; place-items: center; min-width: 34px; }
-  .footer-columns { grid-template-columns: 1fr 1fr; gap: 34px 28px; }
+  .footer-columns, .footer-columns-extended { grid-template-columns: 1fr 1fr; gap: 34px 28px; }
 }
 @media (max-width: 560px) {
   .store-announcement { min-height: 32px; font-size: 8px; letter-spacing: .08em; }
@@ -160,7 +161,7 @@
   .home-links { grid-template-columns: 1fr; }
   .footer-feature { min-height: 0; align-items: flex-start; flex-direction: column; padding: 30px 0; }
   .footer-feature-link { width: 100%; }
-  .footer-columns { grid-template-columns: 1fr 1fr; padding: 30px 0; gap: 30px 18px; }
+  .footer-columns, .footer-columns-extended { grid-template-columns: 1fr 1fr; padding: 30px 0; gap: 30px 18px; }
   .footer-brand-block, .footer-help-block { grid-column: 1 / -1; }
   .footer-help-link { width: 100%; }
   .footer-bottom-note { display: none; }

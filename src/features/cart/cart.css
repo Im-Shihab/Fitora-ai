@@ -31,6 +31,10 @@
 .cart-message { padding: 10px 0; }
 .cart-message button { color: var(--brand); text-decoration: underline; font-weight: 700; }
 .cart-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 38px 20px; text-align: center; }
+.cart-empty-wrap { width: 100%; }
+.cart-empty-drawer { flex: 1; display: grid; align-content: center; padding: 20px; }
+.cart-empty-wrap .catalog-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 38px 22px; }
+.cart-empty-wrap .catalog-state-action { margin-top: 16px; }
 .cart-content-drawer .cart-empty { flex: 1; }
 .cart-drawer > .cart-empty { flex: 1; }
 .cart-empty svg { color: var(--brand); }

@@ -11,7 +11,7 @@ import { useDiscovery } from "@/stores/discovery";
 import { useShopping } from "@/stores/shopping";
 import { CatalogConfigurationError, fetchCatalog } from "./catalog-data";
 import { DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "./catalog-components";
-import { filterProducts, matchingVariants, PAGE_SIZE, readFilters, sortOptions, writeFilters } from "./catalog-filters";
+import { customerFacingSizes, filterProducts, matchingVariants, PAGE_SIZE, productCountLabel, readFilters, sortOptions, writeFilters } from "./catalog-filters";
 import "./catalog.css";
 
 const sourceLabels: Record<Preference["source"], string> = {
@@ -65,9 +65,9 @@ export function ShopPage() {
     const brands = [...new Set(products.map(product => product.brand).filter(Boolean))].sort();
     return {
       categories: [...categories.entries()].sort((a, b) => a[1].localeCompare(b[1])), brands,
-      sizes: [...sizes].sort(), colors: [...colors].sort(),
+      sizes: customerFacingSizes(sizes, filters.size), colors: [...colors].sort(),
     };
-  }, [products]);
+  }, [products, filters.size]);
 
   const { matched, mixInfo } = useMemo(() => {
     if (filters.sort !== "recommended") {
@@ -118,7 +118,7 @@ export function ShopPage() {
             {options.brands.map(brand => <button type="button" key={brand} className="filter-chip" aria-pressed={filters.brand.toLowerCase() === brand.toLowerCase()} onClick={() => setParams(writeFilters({ ...filters, brand: filters.brand === brand ? "" : brand, page: 1 }))}>{brand}</button>)}
           </div></fieldset>
           <fieldset className="chip-filter"><legend>Size</legend><div className="filter-chips">
-            {unique(options.sizes, filters.size).map(value => <button type="button" key={value} className="filter-chip" aria-pressed={filters.size.split(",").includes(value)} onClick={() => toggleFilter("size", value)}>{value}</button>)}
+            {options.sizes.map(value => <button type="button" key={value} className="filter-chip" aria-pressed={filters.size.split(",").includes(value)} onClick={() => toggleFilter("size", value)}>{value}</button>)}
           </div></fieldset>
           <fieldset className="chip-filter"><legend>Color</legend><div className="filter-chips">
             <input className="color-search" type="search" value={colorSearch} onChange={event => setColorSearch(event.target.value)} placeholder="Find a color" aria-label="Find a color" />
@@ -135,7 +135,7 @@ export function ShopPage() {
       </aside>
       <section className="shop-results" aria-label="Catalog results">
         <div className="results-bar">
-          <span role="status">{catalog.isSuccess ? `${matched.length} products` : "Collection"}</span>
+          <span role="status">{catalog.isSuccess ? productCountLabel(matched.length) : "Collection"}</span>
           <label>Sort <select value={filters.sort} onChange={e => setParams(writeFilters({ ...filters, sort: e.target.value, page: 1 }))}>
             {sortOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></label>

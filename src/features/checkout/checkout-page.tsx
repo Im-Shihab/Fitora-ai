@@ -126,11 +126,13 @@ export function CheckoutPage() {
   }
   function error(message?: string) { return message ? <span className="checkout-error" role="alert">{message}</span> : null; }
   if (!cart.length) return <div className="checkout-page"><h1>Checkout</h1>
-    <EmptyCatalog title="Your cart is empty">Add a product before continuing to checkout.</EmptyCatalog>
-    <Button asChild variant="outline"><Link to="/fitora/shop">Explore the shop</Link></Button>
+    <EmptyCatalog
+      title="Your bag is empty"
+      action={<Button asChild><Link to="/fitora/shop">Explore the collection</Link></Button>}
+    >Add a piece to your shopping bag before continuing to checkout.</EmptyCatalog>
   </div>;
   if (!demo && !authLoading && (!user || !user.emailVerified)) return <div className="checkout-page">
-    <Link className="checkout-back" to="/fitora/cart"><ArrowLeft size={16} /> Back to cart</Link>
+    <Link className="checkout-back" to="/fitora/cart"><ArrowLeft size={16} /> Back to shopping bag</Link>
     <div className="page-kicker">Fitora / Checkout</div><h1>Checkout</h1>
     <div className="checkout-panel">
       <h2>{!user ? "Sign in to place your order" : "Verify your email to continue"}</h2>
@@ -141,7 +143,7 @@ export function CheckoutPage() {
     </div>
   </div>;
   return <div className="checkout-page">
-    <Link className="checkout-back" to="/fitora/cart"><ArrowLeft size={16} /> Back to cart</Link>
+    <Link className="checkout-back" to="/fitora/cart"><ArrowLeft size={16} /> Back to shopping bag</Link>
     <div className="page-kicker">Fitora / Checkout</div><h1>{review ? "Review order" : "Checkout"}</h1>
     <div className="checkout-layout">
       <div className="checkout-panel">
@@ -211,7 +213,7 @@ export function CheckoutPage() {
         {demo && <p className="checkout-notice">Illustrative delivery rates for this local demo.</p>}
         {!demo && rates.isError && <p className="checkout-notice">Live delivery rates are unavailable. No illustrative rate will be used for an order.</p>}
         {availability.failed && <p className="checkout-notice">Stock couldn’t be refreshed. Prices and availability may have changed.</p>}
-        {blocked && <p className="checkout-error" role="alert">Update unavailable items in your cart before continuing.</p>}
+        {blocked && <p className="checkout-error" role="alert">Update unavailable items in your bag before continuing.</p>}
       </aside>
     </div>
   </div>;

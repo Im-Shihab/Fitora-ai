@@ -23,7 +23,11 @@ export function WishlistPage() {
     <h1><Heart size={30} /> Wishlist</h1>
     <p className="discovery-intro">{user?.emailVerified ? "Your saved styles sync with your Fitora account." : "Your saved styles are stored on this device until you sign in."}</p>
     <div className="discovery-toolbar"><Link to="/fitora/shop">Explore the shop</Link><Link to="/fitora/for-you">For you</Link></div>
-    {!wishlist.length ? <EmptyCatalog title="Your wishlist is empty">Save styles from a product page to see them here.</EmptyCatalog> :
+    {!wishlist.length ? <EmptyCatalog
+      title="Your wishlist is empty"
+      icon={<Heart size={25} aria-hidden="true" />}
+      action={<Button asChild><Link to="/fitora/shop">Explore the collection</Link></Button>}
+    >Save styles from any product page to keep them handy here.</EmptyCatalog> :
       products.isPending ? <ProductSkeletons /> : <>
         {products.isError && <DataError error={products.error} retry={() => void products.refetch()} />}
         <div className="product-grid">{wishlist.map(item => {

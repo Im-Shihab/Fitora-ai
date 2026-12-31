@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { createUserWithEmailAndPassword, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -180,6 +180,13 @@ function AuthForm({ mode, staffOnly = false }: { mode: Mode; staffOnly?: boolean
 }
 
 function AuthPage({ mode }: { mode: Mode }) {
+  const { user, loading } = useAuth();
+  const [params] = useSearchParams();
+  const location = useLocation();
+  if ((mode === "login" || mode === "signup") && !loading && user?.emailVerified) {
+    const target = safeDestination(params.get("next") ?? (location.state as { from?: unknown } | null)?.from, "/fitora/account");
+    return <Navigate replace to={target} />;
+  }
   return <div className="auth-page"><AuthForm mode={mode} /></div>;
 }
 export function LoginPage() { return <AuthPage mode="login" />; }

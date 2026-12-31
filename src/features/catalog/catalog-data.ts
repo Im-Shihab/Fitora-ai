@@ -122,4 +122,7 @@ export function productRating(product: CatalogProduct): number | null {
 export function formatBdt(amount: number) {
   return "৳ " + new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 }).format(amount);
 }
+export function formatBdtWhole(amount: number) {
+  return "৳ " + new Intl.NumberFormat("en-BD", { maximumFractionDigits: 0 }).format(Math.round(amount));
+}
 

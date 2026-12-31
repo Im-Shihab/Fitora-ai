@@ -2,6 +2,24 @@ import { productRating, type CatalogProduct } from "./catalog-data";
 import { rankShopProducts, type Preference } from "@/features/discovery/recommendations";
 
 export const PAGE_SIZE = 12;
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL", "5XL"];
+export function compareSizes(a: string, b: string) {
+  const left = SIZE_ORDER.indexOf(a.trim().toUpperCase());
+  const right = SIZE_ORDER.indexOf(b.trim().toUpperCase());
+  if (left >= 0 && right >= 0) return left - right;
+  if (left >= 0) return -1;
+  if (right >= 0) return 1;
+  return a.localeCompare(b, undefined, { numeric: true });
+}
+export function customerFacingSizes(sizes: Iterable<string>, selected = ""): string[] {
+  const selectedSet = new Set(selected.split(",").map(s => s.trim()).filter(Boolean));
+  return [...new Set(sizes)]
+    .filter(size => size.trim().toLowerCase() !== "unspecified" || selectedSet.has(size))
+    .sort(compareSizes);
+}
+export function productCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "product" : "products"}`;
+}
 export const sortOptions = [
   ["recommended", "Recommended mix"],
   ["newest", "Newest first"],
