@@ -59,7 +59,9 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<str
     if (!state.categories.some(c => c.id === input.category_id)) throw new Error("Category not found.");
     const productId = id ?? crypto.randomUUID();
     const existing = state.products.find(p => p.id === id);
-    const product = { ...input, id: productId, created_at: existing?.created_at ?? new Date().toISOString(),
+    const product = { ...input, id: productId,sku:existing?.sku??null,brand:existing?.brand??"Fitora",
+      source_url:existing?.source_url??null,attributes:existing?.attributes??{},specs_verified:existing?.specs_verified??false,
+      created_at: existing?.created_at ?? new Date().toISOString(),
       product_images: existing?.product_images ?? [], product_variants: existing?.product_variants ?? [] };
     state.change(s => ({products: [...s.products.filter(p => p.id !== productId), product]}));
     return productId;
@@ -98,13 +100,14 @@ export async function saveVariant(productId: string, input: VariantInput, id?: s
     if (product.product_variants.some(v => v.id !== id && (v.sku === input.sku || (v.size === input.size && v.color === input.color))))
       throw new Error("That SKU or size and color already exists.");
     const variant = {...input, id: id ?? crypto.randomUUID(), product_id: productId,
+      stock_confirmed:true,
       created_at: product.product_variants.find(v => v.id === id)?.created_at ?? new Date().toISOString()};
     state.change(s => ({products: s.products.map(p => p.id === productId ? {...p,
       product_variants: [...p.product_variants.filter(v => v.id !== variant.id), variant]} : p)}));
     return;
   }
-  const query = id ? db().from("product_variants").update(input).eq("id", id).eq("product_id", productId)
-    : db().from("product_variants").insert({...input, product_id:productId});
+  const query = id ? db().from("product_variants").update({...input,stock_confirmed:true}).eq("id", id).eq("product_id", productId)
+    : db().from("product_variants").insert({...input, product_id:productId, stock_confirmed:true});
   const { error } = await query.select("id").single();
   if (error) throw new Error(error.message);
 }

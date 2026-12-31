@@ -25,6 +25,11 @@ create table public.categories (
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   category_id uuid not null references public.categories(id) on delete restrict,
+  sku text unique,
+  brand text not null default 'Fitora',
+  source_url text,
+  attributes jsonb not null default '{}'::jsonb check (jsonb_typeof(attributes) = 'object'),
+  specs_verified boolean not null default false,
   name text not null check (length(trim(name)) > 0),
   slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   description text not null default '',
@@ -50,6 +55,7 @@ create table public.product_variants (
   color text not null check (length(trim(color)) > 0),
   price_bdt numeric(12,2) not null check (price_bdt >= 0),
   stock integer not null default 0 check (stock >= 0),
+  stock_confirmed boolean not null default true,
   created_at timestamptz not null default now(),
   unique (product_id, size, color)
 );
@@ -199,7 +205,7 @@ create or replace function public.fitora_create_cod_order(
 declare
   v_uid text := auth.jwt()->>'sub'; v_user_id uuid; v_order_id uuid;
   v_shipping numeric(12,2); v_subtotal numeric(12,2) := 0;
-  v_stock integer; v_price numeric(12,2); v_size text; v_color text; v_name text;
+  v_stock integer; v_stock_confirmed boolean; v_price numeric(12,2); v_size text; v_color text; v_name text;
   v_lines jsonb := '[]'::jsonb; v_line record;
 begin
   if auth.role() <> 'authenticated' or v_uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -230,10 +236,13 @@ begin
     from jsonb_to_recordset(p_items) as x(variant_id uuid,quantity integer)
     group by x.variant_id order by x.variant_id
   loop
-    select v.stock,v.price_bdt,v.size,v.color,p.name into v_stock,v_price,v_size,v_color,v_name
+    select v.stock,v.stock_confirmed,v.price_bdt,v.size,v.color,p.name
+      into v_stock,v_stock_confirmed,v_price,v_size,v_color,v_name
       from public.product_variants v join public.products p on p.id=v.product_id
       where v.id=v_line.variant_id and p.is_active for update of v;
-    if not found or v_stock < v_line.quantity then raise exception 'A selected item is unavailable or out of stock'; end if;
+    if not found or not v_stock_confirmed or v_stock < v_line.quantity then
+      raise exception 'A selected item has unconfirmed or insufficient stock';
+    end if;
     v_subtotal := v_subtotal + v_price * v_line.quantity;
     update public.product_variants set stock=stock-v_line.quantity where id=v_line.variant_id;
     v_lines := v_lines || jsonb_build_array(jsonb_build_object('variant_id',v_line.variant_id,

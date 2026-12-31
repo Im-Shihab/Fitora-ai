@@ -1,18 +1,22 @@
 import { supabase, productImageBucket } from "@/lib/supabase";
 import { isDemoCatalog } from "./catalog-source";
 import { demoCatalog, useDemoStore } from "./demo-store";
+import type { Json } from "@/lib/database.types";
 
 export type Category = { id: string; name: string; slug: string };
+export type ProductAttributes = Record<string,string>;
 export type CatalogProduct = {
-  id: string; slug: string; name: string; description: string; created_at: string;
+  id: string; sku: string | null; brand: string; source_url: string | null;
+  attributes: ProductAttributes; specs_verified: boolean;
+  slug: string; name: string; description: string; created_at: string;
   categories: Category | null;
   product_images: { storage_path: string; alt_text: string | null; sort_order: number }[];
-  product_variants: { size: string; color: string; price_bdt: number; stock: number }[];
+  product_variants: { sku: string; size: string; color: string; price_bdt: number; stock: number; stock_confirmed: boolean }[];
   product_reviews: { rating: number }[];
 };
 export type ProductDetail = Omit<CatalogProduct, "product_variants"> & {
   model_path: string | null;
-  product_variants: { id: string; size: string; color: string; price_bdt: number; stock: number }[];
+  product_variants: { id: string; sku: string; size: string; color: string; price_bdt: number; stock: number; stock_confirmed: boolean }[];
 };
 export type ProductReview = { id: string; rating: number; body: string | null; created_at: string };
 export class CatalogConfigurationError extends Error {
@@ -22,9 +26,16 @@ function client() {
   if (!supabase) throw new CatalogConfigurationError();
   return supabase;
 }
+function normalizeAttributes(value:Json):ProductAttributes {
+  if(!value||Array.isArray(value)||typeof value!=="object") return {};
+  return Object.fromEntries(Object.entries(value).filter((entry):entry is [string,string]=>typeof entry[1]==="string"));
+}
+function normalizeProduct<T extends {attributes:Json}>(product:T):T&{attributes:ProductAttributes} {
+  return {...product,attributes:normalizeAttributes(product.attributes)};
+}
 function productQuery(signal: AbortSignal) {
   return client().from("products").select(
-    "id,slug,name,description,created_at,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(size,color,price_bdt,stock),product_reviews(rating)", { count: "exact" }
+    "id,sku,brand,source_url,attributes,specs_verified,slug,name,description,created_at,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(sku,size,color,price_bdt,stock,stock_confirmed),product_reviews(rating)", { count: "exact" }
   ).eq("is_active", true).order("created_at", { ascending: false }).order("id").abortSignal(signal);
 }
 export async function fetchCategories(signal: AbortSignal): Promise<Category[]> {
@@ -37,21 +48,21 @@ export async function fetchNewArrivals(signal: AbortSignal): Promise<CatalogProd
   if (await isDemoCatalog()) return demoCatalog().slice(0, 8);
   const { data, error } = await productQuery(signal).limit(8);
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(normalizeProduct);
 }
 export async function fetchProduct(slug: string, signal: AbortSignal): Promise<ProductDetail | null> {
   if (await isDemoCatalog()) return demoCatalog().find(product => product.slug === slug) ?? null;
   const { data, error } = await client().from("products").select(
-    "id,slug,name,description,created_at,model_path,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(id,size,color,price_bdt,stock),product_reviews(rating)"
+    "id,sku,brand,source_url,attributes,specs_verified,slug,name,description,created_at,model_path,categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_variants(id,sku,size,color,price_bdt,stock,stock_confirmed),product_reviews(rating)"
   ).eq("slug", slug).eq("is_active", true).abortSignal(signal).maybeSingle();
   if (error) throw error;
-  return data;
+  return data ? normalizeProduct(data) : null;
 }
 export async function fetchRelated(categoryId: string, productId: string, signal: AbortSignal): Promise<CatalogProduct[]> {
   if (await isDemoCatalog()) return demoCatalog().filter(p => p.categories?.id === categoryId && p.id !== productId).slice(0, 4);
   const { data, error } = await productQuery(signal).eq("category_id", categoryId).neq("id", productId).limit(4);
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(normalizeProduct);
 }
 export async function fetchReviews(productId: string, signal: AbortSignal): Promise<ProductReview[]> {
   if (await isDemoCatalog()) return [];
@@ -69,7 +80,7 @@ export async function fetchCatalog(signal: AbortSignal): Promise<CatalogProduct[
     if (error) throw error;
     const rows = data ?? [];
     if (!rows.length) break;
-    products.push(...rows);
+    products.push(...rows.map(normalizeProduct));
     offset += rows.length;
     if (count !== null && offset >= count) break;
   }
@@ -82,12 +93,12 @@ export async function fetchProductsByIds(ids: string[], signal: AbortSignal): Pr
   for (let i = 0; i < ids.length; i += 100) {
     const { data, error } = await productQuery(signal).in("id", ids.slice(i, i + 100));
     if (error) throw error;
-    products.push(...(data ?? []));
+    products.push(...(data ?? []).map(normalizeProduct));
   }
   return products;
 }
 export function imageUrl(path: string): string | undefined {
-  if (path.startsWith("/taaga-demo/")) return path;
+  if (path.startsWith("https://")) return path;
   if (path.startsWith("data:image/")) return path;
   return supabase?.storage.from(productImageBucket).getPublicUrl(path).data.publicUrl;
 }

@@ -12,7 +12,6 @@ import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping
 import { useDiscovery } from "@/stores/discovery";
 import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdt, imageUrl, type ProductDetail } from "./catalog-data";
 import { DataError, EmptyCatalog, ProductCard, ProductIllustration, ProductSkeletons } from "./catalog-components";
-import { taagaSources } from "./demo-catalog";
 import "./product-page.css";
 import "./catalog.css";
 
@@ -121,32 +120,36 @@ function ProductContent({ product }: { product: ProductDetail }) {
         <h1>{product.name}</h1>
         <div className="detail-price">{variant ? formatBdt(variant.price_bdt) : "Price unavailable"}</div>
         <p className="detail-description">{product.description}</p>
-        {taagaSources.has(product.slug) && <p className="local-shopping-note">
-          Demo listing · <a href={taagaSources.get(product.slug)} target="_blank" rel="noreferrer">View original on Aarong</a>
+        {product.source_url && <p className="local-shopping-note">
+          <a href={product.source_url} target="_blank" rel="noreferrer">View source listing</a>
         </p>}
+        {Object.keys(product.attributes).length > 0 && <section className="product-source-specs" aria-label="Product specifications">
+          <h2>Product details {product.specs_verified ? "· Verified" : "· Listing data"}</h2>
+          <dl>{Object.entries(product.attributes).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </section>}
         <div className="detail-options">
           <fieldset><legend>Color {variant && <span>· {variant.color}</span>}</legend>
             <div className="option-row">{colors.map(color => <button key={color} type="button" aria-pressed={variant?.color === color} onClick={() => chooseColor(color)}>{color}</button>)}</div>
           </fieldset>
-          <fieldset><legend>Size {variant && <span>· {variant.size}</span>}</legend>
-            <div className="option-row">{sizes.map(size => {
+          <fieldset><legend>{variant?.size==="Unspecified"?"Size information":"Size"} {variant&&variant.size!=="Unspecified"&&<span>· {variant.size}</span>}</legend>
+            {variant?.size==="Unspecified"?<p>Size options were not included in the source listing.</p>:<div className="option-row">{sizes.map(size => {
               const option = variants.find(v => v.size === size && v.color === variant?.color);
               return <button key={size} type="button" disabled={!option} aria-pressed={variant?.size === size} onClick={() => { if (option) {setVariantId(option.id); setQuantity(1);} }}>{size}</button>;
-            })}</div>
+            })}</div>}
           </fieldset>
           <Modal trigger={<button className="size-guide-link">Size guide</button>} title="Size guide" description="Check the available sizes for this style.">
             <p className="text-sm text-muted">Available sizes: {sizes.join(", ") || "None listed"}.</p>
             <p className="mt-3 text-sm text-muted">A measurement chart has not been provided for this product. Compare with a similar garment you own before choosing.</p>
           </Modal>
         </div>
-        <div className="stock-status" role="status">{!variant ? "No variants available" : variant.stock > 0 ? `In stock · ${variant.stock} available` : "Out of stock"}</div>
+        <div className="stock-status" role="status">{!variant ? "No variants available" : !variant.stock_confirmed ? "Stock availability needs confirmation" : variant.stock > 0 ? `In stock · ${variant.stock} available` : "Out of stock"}</div>
         <div className="purchase-actions">
           <div className="quantity-control" aria-label="Quantity">
             <button aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity(q => q-1)}><Minus size={16} /></button>
             <span aria-live="polite">{quantity}</span>
             <button aria-label="Increase quantity" disabled={!variant || quantity >= variant.stock} onClick={() => setQuantity(q => q+1)}><Plus size={16} /></button>
           </div>
-          <Button className="add-cart-button" disabled={!variant || variant.stock < 1} onClick={add}><ShoppingBag size={18} /> Add to cart</Button>
+          <Button className="add-cart-button" disabled={!variant || !variant.stock_confirmed || variant.stock < 1} onClick={add}><ShoppingBag size={18} /> Add to cart</Button>
           <Button variant="outline" className="wishlist-button" aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}
             onClick={() => {toggleWishlist(savedProduct); toast({title:saved ? "Removed from wishlist" : "Saved to wishlist", description:product.name});}}>
             <Heart size={19} fill={saved ? "currentColor" : "none"} />

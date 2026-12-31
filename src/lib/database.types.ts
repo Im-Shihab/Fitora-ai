@@ -76,6 +76,11 @@ export type Database = {
         Row: {
           id: string;
           category_id: string;
+          sku: string | null;
+          brand: string;
+          source_url: string | null;
+          attributes: Json;
+          specs_verified: boolean;
           model_path: string | null;
           name: string;
           slug: string;
@@ -86,6 +91,11 @@ export type Database = {
         Insert: {
           id?: string;
           category_id: string;
+          sku?: string | null;
+          brand?: string;
+          source_url?: string | null;
+          attributes?: Json;
+          specs_verified?: boolean;
           model_path?: string | null;
           name: string;
           slug: string;
@@ -96,6 +106,11 @@ export type Database = {
         Update: {
           id?: string;
           category_id?: string;
+          sku?: string | null;
+          brand?: string;
+          source_url?: string | null;
+          attributes?: Json;
+          specs_verified?: boolean;
           model_path?: string | null;
           name?: string;
           slug?: string;
@@ -145,6 +160,7 @@ export type Database = {
           color: string;
           price_bdt: number;
           stock: number;
+          stock_confirmed: boolean;
           created_at: string;
         };
         Insert: {
@@ -155,6 +171,7 @@ export type Database = {
           color: string;
           price_bdt: number;
           stock?: number;
+          stock_confirmed?: boolean;
           created_at?: string;
         };
         Update: {
@@ -165,6 +182,7 @@ export type Database = {
           color?: string;
           price_bdt?: number;
           stock?: number;
+          stock_confirmed?: boolean;
           created_at?: string;
         };
         Relationships: [

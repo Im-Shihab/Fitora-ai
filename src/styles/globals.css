@@ -19,20 +19,20 @@
 
 :root {
   color-scheme: light;
-  --background: #f5f2eb;
-  --foreground: #211f1e;
-  --surface: #fffdf8;
-  --muted: #68645e;
-  --line: #d5d0c5;
-  --brand: #512442;
-  --brand-foreground: #fff8ef;
-  --accent: #d5ee69;
+  --background: #faf8f4;
+  --foreground: #272321;
+  --surface: #fffefa;
+  --muted: #766e68;
+  --line: #e8e1db;
+  --brand: #742d45;
+  --brand-foreground: #fffaf6;
+  --accent: #ead1d6;
   --danger: #b42b39;
-  --font-body: "Arial", "Helvetica Neue", sans-serif;
-  --font-editorial: Georgia, "Times New Roman", serif;
-  --radius-small: 4px;
-  --radius-medium: 8px;
-  --radius-large: 16px;
+  --font-body: "Helvetica Neue", Arial, sans-serif;
+  --font-editorial: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --radius-small: 3px;
+  --radius-medium: 5px;
+  --radius-large: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

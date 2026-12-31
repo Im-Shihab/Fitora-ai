@@ -1,57 +1,47 @@
-import type { CatalogProduct, Category, ProductDetail } from "./catalog-data";
-import taaga from "./taaga-demo.json";
+import type { CatalogProduct, Category, ProductDetail, ProductAttributes } from "./catalog-data";
+import source from "./data/taaga-products.json";
 
-const categories: Category[] = ["Tops", "Bottoms", "Outerwear", "Dresses", "Accessories"]
-  .map(name => ({ id: "demo-category-" + name.toLowerCase(), name, slug: name.toLowerCase() }));
+type SourceProduct = typeof source.products[number];
+function categorySlug(name:string) {
+  return name.toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+}
 
-const styles: [string, string, number, string][] = [
-  ["Relaxed Cotton Tee", "tops", 690, "Ivory"], ["Ribbed Knit Top", "tops", 890, "Plum"],
-  ["Linen Blend Shirt", "tops", 1490, "Sand"], ["Oversized Graphic Tee", "tops", 990, "Charcoal"],
-  ["Straight Leg Denim", "bottoms", 2190, "Blue"], ["Tailored Wide Leg", "bottoms", 1890, "Black"],
-  ["Utility Cargo Pants", "bottoms", 2290, "Olive"], ["Pleated Midi Skirt", "bottoms", 1590, "Mocha"],
-  ["Denim Trucker", "outerwear", 3290, "Blue"], ["Lightweight Overshirt", "outerwear", 2490, "Stone"],
-  ["Cropped Twill Jacket", "outerwear", 2890, "Sand"], ["City Windbreaker", "outerwear", 2690, "Black"],
-  ["Wrap Midi Dress", "dresses", 2490, "Wine"], ["Cotton Shirt Dress", "dresses", 2190, "Ivory"],
-  ["Evening Slip Dress", "dresses", 2790, "Plum"], ["Tiered Day Dress", "dresses", 2290, "Terracotta"],
-  ["Studio Tote", "accessories", 1490, "Plum"], ["Minimal Cap", "accessories", 590, "Black"],
-  ["Woven Scarf", "accessories", 790, "Sand"], ["Crossbody Bag", "accessories", 1790, "Mocha"],
-];
+export const demoCategories:Category[]=[...new Set(source.products.map(p=>p.category))]
+  .sort((a,b)=>a.localeCompare(b))
+  .map(name=>({id:"taaga-category-"+categorySlug(name),name,slug:categorySlug(name)}));
 
-export const demoCategories = categories;
-const originalProducts: ProductDetail[] = styles.map(([name, category, price, color], index) => {
-  const slug = name.toLowerCase().replaceAll(" ", "-");
-  const sizes = category === "accessories" ? ["One size"] : ["S", "M", "L", "XL"];
+export const taagaSources=new Map(source.products.map(p=>["taaga-"+p.sku.toLowerCase(),p.product_url]));
+export const taagaProductCount=source.products.length;
+
+function attributes(product:SourceProduct):ProductAttributes {
+  return Object.fromEntries([
+    ["Colour",product.colour],["Fabric",product.fabric],["Cut / fit",product.cut_fit],
+    ["Collar / neck",product.collar_neck],["Sleeve",product.sleeve],
+    ["Length",product.length],["Care",product.care],
+  ].filter((entry):entry is [string,string]=>typeof entry[1]==="string"&&entry[1].trim().length>0));
+}
+
+const records:ProductDetail[]=source.products.map(product=>{
+  const id="taaga-"+product.sku.toLowerCase();
+  const sizes=product.sizes.length?product.sizes:["Unspecified"];
+  const color=product.colour?.trim()||"Unspecified";
+  const variants=sizes.map(size=>({
+    id:`${id}-${size.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`,
+    product_id:id,
+    sku:`TAAGA-${product.sku}-${size.toUpperCase().replace(/[^A-Z0-9]+/g,"-")}`,
+    size,color,price_bdt:product.price_bdt,stock:0,stock_confirmed:false,
+    created_at:source.collected_at+"T00:00:00.000Z",
+  }));
   return {
-    id: "demo-product-" + slug, slug, name, description: `${name} in ${color}.`,
-    created_at: new Date(Date.UTC(2026, 0, 20 - index)).toISOString(),
-    categories: categories.find(c => c.slug === category) ?? null,
-    product_images: [], product_reviews: [], model_path: null,
-    product_variants: sizes.map(size => ({
-      id: "demo-variant-" + slug + "-" + size, size, color, price_bdt: price, stock: 12,
-    })),
+    id,sku:product.sku,brand:product.brand,source_url:product.product_url,
+    attributes:attributes(product),specs_verified:product.specs_verified,
+    slug:id,name:product.title,description:product.description,
+    created_at:source.collected_at+"T00:00:00.000Z",
+    categories:demoCategories.find(c=>c.name===product.category)??null,
+    product_images:[{storage_path:product.image_url,alt_text:product.title,sort_order:0}],
+    product_reviews:[],model_path:null,product_variants:variants,
   };
 });
 
-export const taagaSources = new Map(taaga.map(p => ["taaga-" + p.sku.toLowerCase(), p.source]));
-const taagaProducts: ProductDetail[] = taaga.filter(p => p.price > 0).map((p, index) => {
-  const name = p.name.toLowerCase();
-  const category = /jacket|shrug/.test(name) ? "outerwear" :
-    /dress(?!y)/.test(name) ? "dresses" : /skirt/.test(name) ? "bottoms" : "tops";
-  const sizes = p.sizes.length ? p.sizes : ["S", "M", "L", "XL"];
-  const color = p.attributes.Colour || "Unspecified";
-  const details = Object.entries(p.attributes).map(([key, value]) => `${key}: ${value}`).join(" · ");
-  const id = "taaga-" + p.sku;
-  return {
-    id, slug: "taaga-" + p.sku.toLowerCase(), name: p.name,
-    description: `Taaga collection. ${details}. Demo inventory and size availability are simulated.`,
-    created_at: new Date(Date.UTC(2026, 1, 1, 0, 0, -index)).toISOString(),
-    categories: categories.find(c => c.slug === category) ?? null,
-    product_images: p.images.map((path, sort_order) => ({storage_path:path, alt_text:p.name, sort_order})),
-    product_reviews: [], model_path: null,
-    product_variants: sizes.map(size => ({
-      id: `${id}-${size}`, size, color, price_bdt:p.price, stock:12,
-    })),
-  };
-});
-export const demoProducts = [...taagaProducts, ...originalProducts];
-export function demoCatalogProducts(): CatalogProduct[] { return demoProducts; }
+export const demoProducts=records;
+export function demoCatalogProducts():CatalogProduct[]{return records;}

@@ -63,11 +63,16 @@ export function ProductCard({ product, price }: { product: CatalogProduct; price
   </Link>;
 }
 const categoryIcons = [Shirt, Layers, ShoppingBag, Sparkles];
-export function CategoryTile({ category, index }: { category: Category; index: number }) {
+export function CategoryTile({ category, index, cover }: { category: Category; index: number; cover?: CatalogProduct }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const Icon = categoryIcons[index % categoryIcons.length];
-  return <Link className={`category-tile category-tone-${index % 4}`} to={`/fitora/shop?category=${encodeURIComponent(category.slug)}`}>
-    <Icon size={32} strokeWidth={1.35} aria-hidden="true" />
-    <span>{category.name}</span><ArrowRight size={18} />
+  const image = cover && [...cover.product_images].sort((a,b) => a.sort_order - b.sort_order)[0];
+  const src = image && imageUrl(image.storage_path);
+  return <Link className={`category-tile category-feature category-tone-${index % 4}`} to={`/fitora/shop?category=${encodeURIComponent(category.slug)}`}>
+    <div className="category-feature-image">
+      {src && !imageFailed ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} /> : <Icon size={64} strokeWidth={1} aria-hidden="true" />}
+    </div>
+    <div className="category-feature-copy"><span>{category.name}</span><span className="category-shop-link">Shop now <ArrowRight size={15} /></span></div>
   </Link>;
 }
 

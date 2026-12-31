@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import taaga from "@/features/catalog/data/taaga-products.json";
+
+const importedVariantIds=new Set(taaga.products.flatMap(product=>
+  (product.sizes.length?product.sizes:["Unspecified"]).map(size=>
+    `taaga-${product.sku.toLowerCase()}-${size.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`)));
+const importedProductIds=new Set(taaga.products.map(product=>`taaga-${product.sku.toLowerCase()}`));
 
 export type SavedProduct = { productId: string; slug: string; name: string; price: number | null; imagePath?: string; color?: string };
 export type CartLine = SavedProduct & {
@@ -49,7 +55,19 @@ export const useShopping = create<ShoppingState>()(persist((set, get) => ({
     });
     return cart.every((item, index) => item === state.cart[index]) ? state : { cart };
   }),
-}), { name: "fitora-shopping-v1" }));
+}), {
+  name:"fitora-shopping-v1", version:2,
+  migrate:persisted=>{
+    const state=persisted as Partial<ShoppingState>;
+    return {
+      ...state,
+      cart:(state.cart??[]).filter(line=>!line.productId.startsWith("demo-product-")&&
+        (!line.productId.startsWith("taaga-")||importedVariantIds.has(line.variantId))),
+      wishlist:(state.wishlist??[]).filter(item=>!item.productId.startsWith("demo-product-")&&
+        (!item.productId.startsWith("taaga-")||importedProductIds.has(item.productId))),
+    };
+  },
+}));
 
 export function cartSubtotal(cart: CartLine[]) {
   return cart.reduce((total, item) => total + Math.round(item.unitPrice * 100) * item.quantity, 0) / 100;

@@ -18,13 +18,11 @@ Separately, products with a GLB storage path offer a lazy-loaded 3D product view
 - Firebase email/password and Google sign-in with verification, password reset, persisted sessions and account-profile name editing.
 - Supabase-backed catalog and admin product/category/inventory screens, subject to a compatible database. Admin screens include image upload and order-status editing.
 
-## Prototype limits
+## Data and service limits
 
-Two verified Google accounts listed in `VITE_FIREBASE_SUPER_ADMIN_EMAILS` can open the staff workspace; additional staff need a Firebase custom claim (`staff: true` or `admin: true`). This client-side route check is not a substitute for backend authorization. Supabase RLS or a trusted server must enforce permissions for data operations. Private messaging is not connected. Customer order history and tracking remain placeholders. Checkout displays a review and illustrative delivery rates when live rates are unavailable. It does not submit orders or process SSLCommerz payments.
+The product catalog uses the 30 records from the supplied Taaga database pack, organized into its seven supplied categories. Product prices, descriptions, SKUs, source links, images, and provided attributes are retained. The pack contains size data for five products and no stock quantities; imported stock is marked unconfirmed and cannot be ordered until staff enters real inventory.
 
-The SQL files in `supabase/drafts` are drafts and have not been verified against a deployed database. The admin workspace and database drafts are not ready for live use. Do not treat this prototype as a production commerce system.
-
-In development, when the catalog schema is unavailable, Fitora switches to a labeled local demo. Browse and edit the sample catalog in the admin workspace, place a demo cash-on-delivery order, and view its status in order history. Demo changes and orders stay in this browser. Use sample address details. Online payments, account sign-in and real messaging remain unavailable.
+Development falls back to this imported catalog if the configured Supabase schema is unavailable. Local product edits and demo orders stay in this browser. The secure Supabase migration and trusted Firebase claims function are source code only and have not been applied/deployed. Live order, inventory, and messaging database flows need those backend steps. Online payment processing is not implemented.
 
 ## Tech stack
 
@@ -36,7 +34,7 @@ React, TypeScript, Vite, Tailwind CSS, Radix-based shadcn-style components, Reac
 2. Run `npm ci` from the project root.
 3. Copy `.env.example` to `.env.local`. On Windows use `Copy-Item .env.example .env.local`.
 4. Fill the Firebase web-app values, enable Email/Password and Google in Firebase Authentication, and add the deployed host and `localhost` to Firebase Authentication's authorized domains.
-5. For catalog data, enter the URL and publishable key of a compatible Supabase project. The draft SQL is for reference and requires completion before deployment.
+5. For catalog data, enter the URL and publishable key of a compatible Supabase project. Review and validate the migration in `supabase/migrations` before applying it, then seed with `supabase/seeds/taaga-products.sql`.
 6. Run `npm run dev` and open the URL printed by Vite.
 7. Visit `/fitora`, `/fitora/signup`, `/fitora/login`, `/fitora/forgot-password`, or `/styleguide`.
 
@@ -56,9 +54,9 @@ Run `npm run typecheck`, `npm test` and `npm run build` to check the frontend. `
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase sender ID |
 | `VITE_FIREBASE_APP_ID` | Firebase web app ID |
 | `VITE_FIREBASE_MEASUREMENT_ID` | Optional Firebase measurement ID |
-| `VITE_FIREBASE_SUPER_ADMIN_EMAILS` | Comma-separated verified Google email addresses allowed into the staff UI |
+| `VITE_FIREBASE_FUNCTIONS_REGION` | Firebase callable region; defaults to `us-central1` |
 
-The `VITE_FIREBASE_*` values are compiled into the browser bundle. Firebase API keys identify the web app; protect data with Firebase and Supabase security rules. Customer auth does not create a Supabase session. Staff access needs custom claims assigned by a trusted Firebase Admin SDK process, and backend data access must still be protected by database policies.
+The `VITE_FIREBASE_*` values are compiled into the browser bundle. Firebase API keys identify the web app; protect data with Firebase and Supabase security rules. The callable in `functions/index.js` assigns trusted Firebase claims used by Supabase RLS; deploy it before enabling live staff/data flows.
 
 These values are read at build time. The project has no payment or AI provider integration.
 
@@ -66,10 +64,10 @@ These values are read at build time. The project has no payment or AI provider i
 
 - [ ] Import the repository and select the Vite preset.
 - [ ] Set the build command to `npm run build` and output directory to `dist`.
-- [ ] Set the three variables above for the intended Preview and Production environments. Redeploy after changes.
+- [ ] Set the required Firebase and Supabase variables for the intended Preview and Production environments. Redeploy after changes.
 - [ ] Configure SPA deep links using the Vercel rewrite below.
 - [ ] Run the build and tests, then open and refresh a nested product route in a preview deployment.
-- [ ] Verify catalog data and images against a compatible test database. Live checkout and account workflows remain unavailable.
+- [ ] Verify the imported catalog against a compatible test database. Configure the Firebase callable and Supabase migration before enabling live checkout, messaging, or admin writes.
 
 Example `vercel.json` for client-side routes
 

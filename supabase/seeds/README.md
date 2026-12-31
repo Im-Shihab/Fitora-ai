@@ -1,9 +1,7 @@
-# Taaga demo catalog
+# Supplied Taaga product import
 
-The SQLite file contains the imported public product metadata, image paths, source URLs and attributes. The storefront's local demo catalog uses the matching JSON and files in `public/taaga-demo`.
+`taaga-products.sql` imports the 30 product rows, seven categories, source URLs, main image URLs, prices, and structured attributes from `src/features/catalog/data/taaga-products.json`.
 
-The PostgreSQL seed is intended for a Fitora database with the catalog tables already installed. It adds priced records without replacing existing rows. The unpriced record remains in SQLite. Deploy the matching static image files with the website, since the seed references their public paths.
+Only the five listed product size sets are imported as sizes. The source has no inventory data, so every imported variant starts with `stock = 0` and `stock_confirmed = false`. Staff must set real size/stock values before checkout can accept an item. Do not treat the source price snapshot as guaranteed current pricing.
 
-Stock quantities and sizes where the source did not publish sizes are simulated for the demo. Prices are snapshots and may change at the source.
-
-The connected Supabase project had no catalog tables when this import was prepared. The PostgreSQL seed has not been applied there.
+The seed deletes only known previous demo-product slugs, keeps unrelated catalog records, and preserves order-item snapshots. It is intended for a reviewed local/test database first. Re-running it resets imported Taaga variant stock to unconfirmed.
