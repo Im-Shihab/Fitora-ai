@@ -188,10 +188,11 @@ export async function deleteProductImage(productId: string, imageId: string, sto
     await db().storage.from(productImageBucket).remove([storagePath]);
   }
 }
-export async function uploadProductImage(productId: string, file: File, sortOrder: number) {
+export async function uploadProductImage(productId: string, file: File, sortOrder: number, altText?: string) {
   const extensions: Record<string,string> = {"image/jpeg":"jpg", "image/png":"png", "image/webp":"webp"};
   const extension = extensions[file.type];
   if (!extension || file.size > 5 * 1024 * 1024 || file.size === 0) throw new Error("Choose a JPEG, PNG or WebP image up to 5 MB.");
+  const label = altText?.trim().slice(0, 160) || file.name;
   if (await isDemoCatalog()) {
     if (file.size > 1024 * 1024) throw new Error("Local demo images must be 1 MB or smaller.");
     const data = await new Promise<string>((resolve, reject) => {
@@ -201,7 +202,7 @@ export async function uploadProductImage(productId: string, file: File, sortOrde
       reader.readAsDataURL(file);
     });
     const image = {id: crypto.randomUUID(), product_id: productId, storage_path: data,
-      alt_text: file.name, sort_order: sortOrder, created_at: new Date().toISOString()};
+      alt_text: label, sort_order: sortOrder, created_at: new Date().toISOString()};
     useDemoStore.getState().change(s => ({products: s.products.map(p => p.id === productId ?
       {...p, product_images: [...p.product_images, image]} : p)}));
     return;
@@ -209,13 +210,72 @@ export async function uploadProductImage(productId: string, file: File, sortOrde
   const path = productId + "/" + crypto.randomUUID() + "." + extension;
   const { error: uploadError } = await db().storage.from(productImageBucket).upload(path, file, {contentType:file.type});
   if (uploadError) throw new Error(uploadError.message);
-  const { error } = await db().from("product_images").insert({product_id:productId, storage_path:path, sort_order:sortOrder, alt_text:file.name});
+  const { error } = await db().from("product_images").insert({product_id:productId, storage_path:path, sort_order:sortOrder, alt_text:label});
   if (error) {
     const { error: cleanupError } = await db().storage.from(productImageBucket).remove([path]);
     throw new Error(cleanupError
       ? `Image record could not be saved (${error.message}); uploaded file cleanup also failed (${cleanupError.message}).`
       : `Image uploaded, but its product record could not be saved. ${error.message}`);
   }
+}
+export async function uploadProductImages(
+  productId: string,
+  items: { file: File; altText?: string }[],
+  startingSortOrder: number,
+): Promise<{ uploaded: number; failed: string[] }> {
+  let uploaded = 0;
+  const failed: string[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const { file, altText } = items[i];
+    try {
+      await uploadProductImage(productId, file, startingSortOrder + uploaded, altText);
+      uploaded++;
+    } catch (err) {
+      failed.push(`${file.name}: ${err instanceof Error ? err.message : "Upload failed."}`);
+    }
+  }
+  return { uploaded, failed };
+}
+export async function saveProductImageOrder(productId: string, orderedImageIds: string[]) {
+  if (!orderedImageIds.length) return;
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({
+      products: s.products.map(p => p.id !== productId ? p : {
+        ...p,
+        product_images: p.product_images.map(img => {
+          const next = orderedImageIds.indexOf(img.id);
+          return next >= 0 ? { ...img, sort_order: next } : img;
+        }),
+      }),
+    }));
+    return;
+  }
+  for (let i = 0; i < orderedImageIds.length; i++) {
+    const { error } = await db()
+      .from("product_images")
+      .update({ sort_order: i })
+      .eq("id", orderedImageIds[i])
+      .eq("product_id", productId);
+    if (error) throw new Error(error.message);
+  }
+}
+export async function updateProductImageAlt(productId: string, imageId: string, altText: string) {
+  const clean = altText.trim().slice(0, 160) || null;
+  if (await isDemoCatalog()) {
+    useDemoStore.getState().change(s => ({
+      products: s.products.map(p => p.id !== productId ? p : {
+        ...p,
+        product_images: p.product_images.map(img => img.id === imageId ? { ...img, alt_text: clean } : img),
+      }),
+    }));
+    return;
+  }
+  const { error } = await db()
+    .from("product_images")
+    .update({ alt_text: clean })
+    .eq("id", imageId)
+    .eq("product_id", productId);
+  if (error) throw new Error(error.message);
 }
 export async function adminOrders(signal: AbortSignal) {
   if (await isDemoCatalog()) return useDemoStore.getState().orders;

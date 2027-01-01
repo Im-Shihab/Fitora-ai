@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,35 +14,12 @@ import { useCartDrawer, useShopping, type SavedProduct } from "@/stores/shopping
 import { useDiscovery } from "@/stores/discovery";
 import { CatalogConfigurationError, fetchProduct, fetchRelated, fetchReviews, formatBdtWhole, imageUrl, submitProductReview, type ProductDetail } from "./catalog-data";
 import { compareSizes } from "./catalog-filters";
-import { DataError, EmptyCatalog, ProductCard, ProductIllustration, ProductSkeletons } from "./catalog-components";
+import { DataError, EmptyCatalog, ProductCard, ProductSkeletons } from "./catalog-components";
+import { ProductGallery } from "./product-gallery";
 import "./product-page.css";
 import "./catalog.css";
 
 const retry = (count: number, error: Error) => !(error instanceof CatalogConfigurationError) && count < 1;
-
-function Gallery({ product }: { product: ProductDetail }) {
-  const images = [...product.product_images].sort((a,b) => a.sort_order - b.sort_order);
-  const [index, setIndex] = useState(0);
-  const [failed, setFailed] = useState<string[]>([]);
-  const image = images[index];
-  const src = image && imageUrl(image.storage_path);
-  const showImage = !!src && !failed.includes(image.storage_path);
-  return <div className="detail-gallery" aria-label="Product gallery">
-    <div className="gallery-main">
-      {showImage ? <img src={src} alt={image.alt_text || product.name} onError={() => setFailed(current => [...current, image.storage_path])} /> :
-        <div className="gallery-fallback"><ProductIllustration category={product.categories?.slug} /><span>Image unavailable</span></div>}
-      {images.length > 1 && <div className="gallery-controls">
-        <button aria-label="Previous image" onClick={() => setIndex((index + images.length - 1) % images.length)}><ChevronLeft size={20} /></button>
-        <button aria-label="Next image" onClick={() => setIndex((index + 1) % images.length)}><ChevronRight size={20} /></button>
-      </div>}
-    </div>
-    {images.length > 1 && <div className="gallery-thumbs">
-      {images.map((item, i) => <button key={item.storage_path + i} aria-label={`Show image ${i+1}`} aria-pressed={i === index} onClick={() => setIndex(i)}>
-        {failed.includes(item.storage_path) ? i + 1 : <img src={imageUrl(item.storage_path)} alt="" loading="lazy" />}
-      </button>)}
-    </div>}
-  </div>;
-}
 
 function Reviews({ productId }: { productId: string }) {
   const { user } = useAuth();
@@ -161,7 +138,16 @@ function ProductContent({ product }: { product: ProductDetail }) {
   return <>
     <div className="detail-breadcrumb"><Link to="/fitora/shop"><ArrowLeft size={16} /> Back to shop</Link><span>{product.categories?.name}</span></div>
     <div className="detail-layout">
-      <ProductMedia modelPath={product.model_path} gallery={<Gallery product={product} />} />
+      <ProductMedia
+        modelPath={product.model_path}
+        gallery={
+          <ProductGallery
+            images={product.product_images}
+            productName={product.name}
+            categorySlug={product.categories?.slug}
+          />
+        }
+      />
       <div className="detail-info">
         <div className="page-kicker">{product.categories?.name ?? "Fitora collection"}</div>
         <h1>{product.name}</h1>

@@ -1932,7 +1932,7 @@
   border-color: var(--adm-danger) !important;
 }
 
-/* Image uploader dropzone */
+/* Image uploader dropzone & multi-image gallery manager */
 .adm-upload-box {
   display: flex;
   flex-wrap: wrap;
@@ -1943,6 +1943,234 @@
   border: 1px dashed var(--adm-line-strong);
   background: var(--adm-surface-subtle);
   margin-top: 10px;
+}
+
+.adm-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 14px 0 18px;
+}
+
+.adm-gallery-card {
+  display: grid;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-surface);
+  overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease, opacity .15s ease;
+}
+
+.adm-gallery-card.is-primary {
+  border-color: var(--adm-accent);
+  box-shadow: 0 0 0 1px var(--adm-accent-tint);
+}
+
+.adm-gallery-card.is-dragging {
+  opacity: .55;
+  border-style: dashed;
+}
+
+.adm-gallery-media {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: var(--adm-surface-subtle);
+  overflow: hidden;
+}
+
+.adm-gallery-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.adm-gallery-pos {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(39, 35, 33, 0.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-gallery-primary {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--adm-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adm-gallery-grip {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--adm-ink-muted);
+  cursor: grab;
+}
+
+.adm-gallery-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.adm-gallery-alt {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--adm-ink-muted);
+}
+
+.adm-gallery-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--adm-line);
+}
+
+.adm-gallery-move {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.adm-upload-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--adm-line-strong);
+  background: var(--adm-surface-subtle);
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.adm-upload-dropzone.is-active {
+  border-color: var(--adm-accent);
+  background: var(--adm-accent-tint);
+}
+
+.adm-upload-dropzone-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--adm-accent);
+}
+
+.adm-upload-dropzone-copy strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--adm-ink);
+}
+
+.adm-upload-queue {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--adm-line);
+  background: var(--adm-surface);
+  display: grid;
+  gap: 12px;
+}
+
+.adm-upload-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.adm-upload-queue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.adm-queue-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-line);
+  background: var(--adm-surface-subtle);
+}
+
+.adm-queue-card.is-invalid {
+  border-color: var(--adm-danger);
+  background: #fef2f2;
+}
+
+.adm-queue-card img {
+  width: 56px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+}
+
+.adm-queue-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-queue-meta strong {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-queue-meta small {
+  font-size: 11px;
+  color: var(--adm-ink-muted);
+}
+
+.adm-queue-remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--adm-ink-muted);
+  cursor: pointer;
+}
+
+.adm-queue-remove:hover {
+  background: var(--adm-line);
+  color: var(--adm-ink);
 }
 
 /* Staff role legend */

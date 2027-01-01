@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Package, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, GripVertical, Package, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBdt, imageUrl } from "@/features/catalog/catalog-data";
@@ -12,7 +12,8 @@ import type { Tables } from "@/lib/database.types";
 import { useStaffRole } from "@/features/auth/use-staff-role";
 import {
   adminCategories, adminProduct, adminProducts, archiveProduct, bulkArchiveProducts,
-  deleteProductImage, saveProduct, saveVariant, saveVariantStock, slugify, uploadProductImage,
+  deleteProductImage, saveProduct, saveProductImageOrder, saveVariant, saveVariantStock,
+  slugify, updateProductImageAlt, uploadProductImages,
   type AdminCategory, type AdminProduct,
 } from "./admin-data";
 import {
@@ -395,48 +396,323 @@ function VariantManager({ product, stockOnly = false }: { product: AdminProduct;
   );
 }
 
+const IMAGE_VIEW_SUGGESTIONS = ["Front view", "Back view", "Side view", "Close-up detail", "Model look"];
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+type PendingUpload = { id: string; file: File; preview: string; altText: string; invalidReason: string | null };
+
 function ImageManager({ product }: { product: AdminProduct }) {
-  const [file, setFile] = useState<File | null>(null);
+  const [queue, setQueue] = useState<PendingUpload[]>([]);
+  const [dragActive, setDragActive] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [altDrafts, setAltDrafts] = useState<Record<string, string>>({});
+  const [statusMessage, setStatusMessage] = useState<string>("");
+  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [inputKey, setInputKey] = useState(0);
+  const queueRef = useRef<PendingUpload[]>([]);
   const refresh = useAdminRefresh();
+
+  const images = useMemo(
+    () => [...product.product_images].sort((a, b) => a.sort_order - b.sort_order),
+    [product.product_images],
+  );
+
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+
+  useEffect(() => () => {
+    for (const item of queueRef.current) URL.revokeObjectURL(item.preview);
+  }, []);
+
+  function addFiles(fileList: FileList | File[]) {
+    const incoming = Array.from(fileList);
+    if (!incoming.length) return;
+    setStatusMessage("");
+    setUploadErrors([]);
+    const next: PendingUpload[] = incoming.map(file => {
+      const invalidReason = !ALLOWED_IMAGE_TYPES.has(file.type)
+        ? "Unsupported format (use JPEG, PNG, or WebP)."
+        : file.size === 0
+          ? "Empty file."
+          : file.size > 5 * 1024 * 1024
+            ? "File exceeds 5 MB limit."
+            : null;
+      return {
+        id: crypto.randomUUID(),
+        file,
+        preview: URL.createObjectURL(file),
+        altText: "",
+        invalidReason,
+      };
+    });
+    setQueue(prev => [...prev, ...next]);
+  }
+
+  function removeQueued(id: string) {
+    setQueue(prev => {
+      const target = prev.find(item => item.id === id);
+      if (target) URL.revokeObjectURL(target.preview);
+      return prev.filter(item => item.id !== id);
+    });
+  }
+
+  function clearQueue() {
+    setQueue(prev => {
+      for (const item of prev) URL.revokeObjectURL(item.preview);
+      return [];
+    });
+    setInputKey(k => k + 1);
+  }
+
   const upload = useMutation({
-    mutationFn: () => {
-      if (!file) throw new Error("Choose an image.");
-      const next = Math.max(-1, ...product.product_images.map(i => i.sort_order)) + 1;
-      return uploadProductImage(product.id, file, next);
+    mutationFn: async () => {
+      const valid = queue.filter(item => !item.invalidReason);
+      if (!valid.length) throw new Error("Add at least one valid JPEG, PNG, or WebP image (up to 5 MB).");
+      const startOrder = Math.max(-1, ...images.map(i => i.sort_order)) + 1;
+      return uploadProductImages(
+        product.id,
+        valid.map(item => ({ file: item.file, altText: item.altText })),
+        startOrder,
+      );
     },
-    onSuccess: () => { setFile(null); setInputKey(k => k + 1); refresh(); },
+    onSuccess: result => {
+      setUploadErrors(result.failed);
+      if (result.uploaded > 0) {
+        setStatusMessage(`Uploaded ${result.uploaded} ${result.uploaded === 1 ? "image" : "images"}.`);
+        clearQueue();
+        refresh();
+      }
+    },
   });
+
+  const reorder = useMutation({
+    mutationFn: (orderedIds: string[]) => saveProductImageOrder(product.id, orderedIds),
+    onSuccess: () => {
+      setStatusMessage("Gallery order saved.");
+      refresh();
+    },
+  });
+
+  const saveAlt = useMutation({
+    mutationFn: ({ id, altText }: { id: string; altText: string }) => updateProductImageAlt(product.id, id, altText),
+    onSuccess: (_, vars) => {
+      setAltDrafts(prev => {
+        const next = { ...prev };
+        delete next[vars.id];
+        return next;
+      });
+      setStatusMessage("Image caption saved.");
+      refresh();
+    },
+  });
+
   const remove = useMutation({
     mutationFn: (image: Tables<"product_images">) => deleteProductImage(product.id, image.id, image.storage_path),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setStatusMessage("Image removed.");
+      refresh();
+    },
   });
+
+  function moveImage(index: number, delta: number) {
+    const target = index + delta;
+    if (target < 0 || target >= images.length) return;
+    const next = [...images];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    reorder.mutate(next.map(i => i.id));
+  }
+
+  function makePrimary(imageId: string) {
+    const target = images.find(i => i.id === imageId);
+    if (!target || images[0]?.id === imageId) return;
+    const next = [target, ...images.filter(i => i.id !== imageId)];
+    reorder.mutate(next.map(i => i.id));
+  }
+
+  function handleDropReorder(targetId: string) {
+    if (!draggedId || draggedId === targetId) return;
+    const from = images.findIndex(i => i.id === draggedId);
+    const to = images.findIndex(i => i.id === targetId);
+    if (from < 0 || to < 0) return;
+    const next = [...images];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setDraggedId(null);
+    reorder.mutate(next.map(i => i.id));
+  }
+
+  const validQueueCount = queue.filter(item => !item.invalidReason).length;
+
   return (
     <section className="admin-section">
-      <h2>Product images</h2>
-      <p className="admin-note">JPEG, PNG or WebP, up to 5 MB each.</p>
-      <div className="admin-image-list">
-        {[...product.product_images].sort((a, b) => a.sort_order - b.sort_order).map(i => (
-          <div key={i.id} className="space-y-1">
-            <img src={imageUrl(i.storage_path)} alt={i.alt_text ?? product.name} />
-            <AdminConfirmDialog
-              title="Remove product image?"
-              description="This permanently removes the image from the product gallery and storage."
-              confirmLabel="Remove"
-              disabled={remove.isPending}
-              onConfirm={() => remove.mutate(i)}
-              trigger={<Button type="button" size="sm" variant="outline"><Trash2 size={13} /> Remove</Button>}
-            />
-          </div>
-        ))}
+      <div className="admin-section-head">
+        <div>
+          <h2>Product gallery ({images.length})</h2>
+          <p className="admin-note">Upload multiple JPEG, PNG, or WebP images (up to 5 MB each). The first image is used as the primary storefront cover.</p>
+        </div>
       </div>
-      <form className="adm-upload-box" onSubmit={e => { e.preventDefault(); upload.mutate(); }}>
-        <input key={inputKey} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose product image" onChange={e => setFile(e.target.files?.[0] ?? null)} />
-        <Button type="submit" size="sm" disabled={!file || upload.isPending}><Upload size={14} /> {upload.isPending ? "Uploading…" : "Upload image"}</Button>
-      </form>
+
+      {!images.length ? (
+        <AdminEmpty>No product images uploaded yet.</AdminEmpty>
+      ) : (
+        <div className="adm-gallery-grid">
+          {images.map((img, index) => {
+            const draft = altDrafts[img.id] ?? img.alt_text ?? "";
+            const dirty = altDrafts[img.id] !== undefined && altDrafts[img.id] !== (img.alt_text ?? "");
+            return (
+              <article
+                key={img.id}
+                className={`adm-gallery-card${index === 0 ? " is-primary" : ""}${draggedId === img.id ? " is-dragging" : ""}`}
+                draggable={!reorder.isPending}
+                onDragStart={() => setDraggedId(img.id)}
+                onDragOver={e => e.preventDefault()}
+                onDrop={() => handleDropReorder(img.id)}
+                onDragEnd={() => setDraggedId(null)}
+              >
+                <div className="adm-gallery-media">
+                  <img src={imageUrl(img.storage_path)} alt={img.alt_text ?? product.name} loading="lazy" />
+                  <span className="adm-gallery-pos">#{index + 1}</span>
+                  {index === 0 && <span className="adm-gallery-primary"><Star size={11} fill="currentColor" /> Primary</span>}
+                  <span className="adm-gallery-grip" title="Drag to reorder" aria-hidden="true"><GripVertical size={14} /></span>
+                </div>
+
+                <div className="adm-gallery-body">
+                  <label className="adm-gallery-alt">
+                    <span>View label / alt text</span>
+                    <Input
+                      value={draft}
+                      maxLength={160}
+                      placeholder="e.g. Front view"
+                      list="fitora-image-view-labels"
+                      onChange={e => setAltDrafts(prev => ({ ...prev, [img.id]: e.target.value }))}
+                    />
+                  </label>
+                  {dirty && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={saveAlt.isPending}
+                      onClick={() => saveAlt.mutate({ id: img.id, altText: draft })}
+                    >
+                      Save caption
+                    </Button>
+                  )}
+
+                  <div className="adm-gallery-controls">
+                    <div className="adm-gallery-move">
+                      <Button type="button" size="sm" variant="outline" aria-label={`Move image ${index + 1} earlier`} disabled={index === 0 || reorder.isPending} onClick={() => moveImage(index, -1)}>
+                        <ArrowLeft size={13} />
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" aria-label={`Move image ${index + 1} later`} disabled={index === images.length - 1 || reorder.isPending} onClick={() => moveImage(index, 1)}>
+                        <ArrowRight size={13} />
+                      </Button>
+                    </div>
+                    {index > 0 && (
+                      <Button type="button" size="sm" variant="outline" disabled={reorder.isPending} onClick={() => makePrimary(img.id)}>
+                        Set primary
+                      </Button>
+                    )}
+                    <AdminConfirmDialog
+                      title="Remove product image?"
+                      description="This permanently removes the image from the product gallery and storage."
+                      confirmLabel="Remove"
+                      disabled={remove.isPending}
+                      onConfirm={() => remove.mutate(img)}
+                      trigger={<Button type="button" size="sm" variant="ghost" aria-label={`Remove image ${index + 1}`}><Trash2 size={14} /></Button>}
+                    />
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <datalist id="fitora-image-view-labels">
+        {IMAGE_VIEW_SUGGESTIONS.map(label => <option key={label} value={label} />)}
+      </datalist>
+
+      <div
+        className={`adm-upload-dropzone${dragActive ? " is-active" : ""}`}
+        onDragOver={e => { e.preventDefault(); setDragActive(true); }}
+        onDragLeave={() => setDragActive(false)}
+        onDrop={e => {
+          e.preventDefault();
+          setDragActive(false);
+          if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
+        }}
+      >
+        <div className="adm-upload-dropzone-copy">
+          <Upload size={18} aria-hidden="true" />
+          <div>
+            <strong>Drop images here or choose multiple files</strong>
+            <p className="admin-note">Add front, back, side, close-up detail, or model photos (JPEG, PNG, WebP · max 5 MB each).</p>
+          </div>
+        </div>
+        <input
+          key={inputKey}
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Choose product images"
+          onChange={e => {
+            if (e.target.files?.length) addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {queue.length > 0 && (
+        <div className="adm-upload-queue">
+          <div className="adm-upload-queue-head">
+            <strong>Ready to upload ({validQueueCount} valid of {queue.length})</strong>
+            <div className="admin-actions">
+              <Button type="button" size="sm" variant="ghost" disabled={upload.isPending} onClick={clearQueue}>Clear queue</Button>
+              <Button type="button" size="sm" disabled={!validQueueCount || upload.isPending} onClick={() => upload.mutate()}>
+                <Upload size={14} /> {upload.isPending ? "Uploading…" : `Upload ${validQueueCount} ${validQueueCount === 1 ? "image" : "images"}`}
+              </Button>
+            </div>
+          </div>
+          <div className="adm-upload-queue-grid">
+            {queue.map(item => (
+              <div key={item.id} className={`adm-queue-card${item.invalidReason ? " is-invalid" : ""}`}>
+                <img src={item.preview} alt="" />
+                <div className="adm-queue-meta">
+                  <strong title={item.file.name}>{item.file.name}</strong>
+                  <small>{(item.file.size / 1024).toFixed(0)} KB</small>
+                  {item.invalidReason ? (
+                    <p className="admin-error">{item.invalidReason}</p>
+                  ) : (
+                    <Input
+                      value={item.altText}
+                      maxLength={160}
+                      placeholder="Label (e.g. Back view)"
+                      list="fitora-image-view-labels"
+                      onChange={e => setQueue(prev => prev.map(q => q.id === item.id ? { ...q, altText: e.target.value } : q))}
+                    />
+                  )}
+                </div>
+                <button type="button" className="adm-queue-remove" aria-label={`Remove ${item.file.name} from queue`} onClick={() => removeQueued(item.id)}>
+                  <X size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {uploadErrors.length > 0 && (
+        <div className="admin-error" role="alert">
+          {uploadErrors.map(msg => <p key={msg}>{msg}</p>)}
+        </div>
+      )}
       {upload.error && <p className="admin-error" role="alert">{upload.error.message}</p>}
+      {reorder.error && <p className="admin-error" role="alert">{reorder.error.message}</p>}
+      {saveAlt.error && <p className="admin-error" role="alert">{saveAlt.error.message}</p>}
       {remove.error && <p className="admin-error" role="alert">{remove.error.message}</p>}
-      {upload.isSuccess && <p className="admin-note" role="status">Image uploaded.</p>}
+      {statusMessage && <p className="admin-note" role="status">{statusMessage}</p>}
     </section>
   );
 }
